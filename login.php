@@ -230,11 +230,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <i class="fas fa-exclamation-triangle me-2"></i><?php echo htmlspecialchars($error); ?>
                             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                         </div>
-
-                        <div class="mb-3">
-                            <label class="form-label" for="totp-code">Authenticator code <span class="text-muted">(administrators only)</span></label>
-                            <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" id="totp-code" name="totp_code">
-                        </div>
                     <?php endif; ?>
                     
                     <form method="POST" action="">
@@ -263,6 +258,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <i class="fas fa-eye"></i>
                                 </button>
                             </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="totp-code">Authenticator code <span class="text-muted">(administrators only)</span></label>
+                            <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" id="totp-code" name="totp_code" placeholder="Enter 6-digit code">
+                            <small class="text-muted">Leave blank when signing in as an attendee or organizer.</small>
                         </div>
                         
                         <div class="mb-3 form-check">

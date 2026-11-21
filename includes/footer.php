@@ -1,4 +1,11 @@
-<?php $hostEventUrl = getBaseUrl() . (function_exists('hasRole') && hasRole('organizer') ? 'organizer/dashboard.php' : 'login.php'); ?>
+<?php
+$hostEventUrl = getBaseUrl() . 'organizer/apply.php';
+if (function_exists('hasRole') && hasRole('organizer')) {
+    $hostEventUrl = getBaseUrl() . 'organizer/dashboard.php';
+} elseif (function_exists('hasRole') && hasRole('admin')) {
+    $hostEventUrl = getBaseUrl() . 'admin/dashboard.php';
+}
+?>
 <footer class="site-footer">
   <div class="wrap footer-grid">
     <div class="footer-brand-block"><a class="wordmark wordmark--footer" href="<?php echo getBaseUrl(); ?>"><span class="wordmark__symbol" aria-hidden="true">e</span>eventms</a><p>Good things happen when people get together.</p></div>

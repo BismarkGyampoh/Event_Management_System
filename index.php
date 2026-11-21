@@ -208,7 +208,7 @@ try {
                 <div class="col-lg-8">
                     <p class="section-eyebrow text-white-50">For organizers</p>
                     <h2>Putting an event together?</h2>
-                    <p>Sign in to create events, manage bookings and keep track of your attendees.</p>
+                    <p>Apply to host events, manage bookings and keep track of your attendees.</p>
                 </div>
                 <div class="col-lg-4 text-lg-end">
                     <a href="<?php echo getBaseUrl() . (isLoggedIn() && hasRole('organizer') ? 'organizer/dashboard.php' : 'organizer/apply.php'); ?>" class="btn btn-light btn-lg">
