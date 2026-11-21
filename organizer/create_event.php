@@ -212,8 +212,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label" for="eventCover">Cover photo</label>
-                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp">
+                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview">
                                             <small class="text-muted">JPEG, PNG, or WebP, up to 5 MB.</small>
+                                            <figure class="cover-image-preview" id="event-cover-preview" hidden>
+                                                <img alt="Preview of the selected event cover">
+                                                <figcaption>Cover photo preview</figcaption>
+                                            </figure>
                                         </div>
                                     </div>
                                     

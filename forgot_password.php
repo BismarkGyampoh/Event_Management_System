@@ -126,29 +126,37 @@ header('Cache-Control: no-store');
     <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
-<body class="auth-page d-flex align-items-center py-5">
-    <main class="container">
+<body class="auth-page auth-page--recovery">
+    <main id="main-content" class="container">
         <div class="row justify-content-center">
-            <section class="col-md-6 login-card">
-                <h1 class="h3">Forgot your password?</h1>
-                <?php if ($error !== ''): ?>
-                    <div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></div>
-                <?php elseif ($submitted): ?>
-                    <div class="alert alert-info" role="status">If an account matches that email address, reset instructions will be sent.</div>
-                <?php else: ?>
-                    <p class="text-muted">Enter your account email and we’ll send password reset instructions if an account matches.</p>
-                <?php endif; ?>
-                <form method="post" action="<?php echo getBaseUrl(); ?>forgot_password.php">
-                    <?php echo csrfTokenField(); ?>
-                    <div class="mb-3">
-                        <label class="form-label" for="email">Email address</label>
-                        <input class="form-control" type="email" id="email" name="email" autocomplete="email" maxlength="100" value="<?php echo htmlspecialchars($email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" required>
-                    </div>
-                    <button class="btn btn-primary w-100" type="submit">Send reset instructions</button>
-                </form>
-                <p class="text-center mt-4 mb-0"><a href="<?php echo getBaseUrl(); ?>login.php">Back to sign in</a></p>
-            </section>
+            <aside class="col-md-6 auth-story">
+                <img src="<?php echo htmlspecialchars(getEventImageUrl(12, null, 'Community'), ENT_QUOTES, 'UTF-8'); ?>" alt="Friends meeting at a community event" width="900" height="1100" fetchpriority="high">
+                <div class="auth-story__copy"><a class="wordmark wordmark--footer" href="<?php echo getBaseUrl(); ?>"><span class="wordmark__symbol" aria-hidden="true">e</span>eventms</a><p>Your next good plan is waiting.</p></div>
+            </aside>
+            <div class="col-md-6">
+                <section class="login-card">
+                    <p class="section-eyebrow">Account access</p>
+                    <h1 class="h3">Forgot your password?</h1>
+                    <?php if ($error !== ''): ?>
+                        <div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></div>
+                    <?php elseif ($submitted): ?>
+                        <div class="alert alert-info" role="status">If an account matches that email address, reset instructions will be sent.</div>
+                    <?php else: ?>
+                        <p class="text-muted">Enter your account email and we’ll send password reset instructions if an account matches.</p>
+                    <?php endif; ?>
+                    <form method="post" action="<?php echo getBaseUrl(); ?>forgot_password.php">
+                        <?php echo csrfTokenField(); ?>
+                        <div class="mb-3">
+                            <label class="form-label" for="email">Email address</label>
+                            <input class="form-control" type="email" id="email" name="email" autocomplete="email" maxlength="100" value="<?php echo htmlspecialchars($email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" required>
+                        </div>
+                        <button class="btn btn-primary w-100" type="submit">Send reset instructions</button>
+                    </form>
+                    <p class="text-center mt-4 mb-0"><a href="<?php echo getBaseUrl(); ?>login.php">Back to sign in</a></p>
+                </section>
+            </div>
         </div>
     </main>
+    <?php include __DIR__ . '/includes/footer.php'; ?>
 </body>
 </html>

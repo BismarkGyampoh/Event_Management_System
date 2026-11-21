@@ -35,6 +35,28 @@ try {
 } catch (Throwable $e) {
     // The legacy event price remains available to show if the ticket-category migration is pending.
 }
+$relatedEvents = [];
+try {
+    $relatedEvents = fetchAll("
+        SELECT e.*, o.full_name AS organizer_name, v.venue_name, v.city,
+               GREATEST(0, e.max_capacity - (
+                   SELECT COUNT(*) FROM Tickets_007 available
+                   WHERE available.event_id = e.event_id
+                     AND available.ticket_status NOT IN ('cancelled', 'expired')
+               )) AS available_tickets
+        FROM Events_007 e
+        JOIN Organizers_007 o ON o.organizer_id = e.organizer_id
+        JOIN Venues_007 v ON v.venue_id = e.venue_id
+        WHERE e.event_id <> ?
+          AND e.event_status = 'published'
+          AND e.event_date > CURRENT_TIMESTAMP
+          AND o.approval_status = 'approved'
+        ORDER BY CASE WHEN e.event_category = ? THEN 0 ELSE 1 END, e.event_date ASC
+        LIMIT 3
+    ", [$eventId, $event['event_category'] ?? 'Other']);
+} catch (Throwable $e) {
+    $relatedEvents = [];
+}
 $pageTitle = $event['event_name'] . ' | EventMS';
 $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null);
 ?>
@@ -85,6 +107,38 @@ $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ??
                 </div>
             </aside>
         </div>
+        <?php if ($relatedEvents): ?>
+        <section class="related-events-section" aria-labelledby="related-events-heading">
+            <div class="home-section-heading">
+                <div>
+                    <p class="section-eyebrow">Keep exploring</p>
+                    <h2 id="related-events-heading">More to look forward to</h2>
+                </div>
+                <a class="btn btn-outline-primary" href="<?php echo getBaseUrl(); ?>browse_events.php">Browse all events</a>
+            </div>
+            <div class="row g-4">
+                <?php $usedRelatedImages = []; foreach ($relatedEvents as $relatedEvent): $relatedImage = getUniqueEventImageUrl($relatedEvent['event_id'], $relatedEvent['cover_image_path'] ?? null, $usedRelatedImages, $relatedEvent['event_category'] ?? null); ?>
+                    <div class="col-xl-4 col-md-6">
+                        <a class="card h-100 event-card" href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$relatedEvent['event_id']; ?>" aria-label="View event: <?php echo htmlspecialchars($relatedEvent['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <div class="event-card-media">
+                                <img class="event-card-image" src="<?php echo htmlspecialchars($relatedImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($relatedEvent['event_category'] ?? 'an upcoming event'); ?>" width="640" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                <time class="event-date-chip" datetime="<?php echo htmlspecialchars(date('Y-m-d', strtotime($relatedEvent['event_date']))); ?>">
+                                    <span><?php echo htmlspecialchars(date('M', strtotime($relatedEvent['event_date']))); ?></span>
+                                    <strong><?php echo htmlspecialchars(date('d', strtotime($relatedEvent['event_date']))); ?></strong>
+                                </time>
+                            </div>
+                            <div class="card-body">
+                                <span class="event-category-label"><?php echo htmlspecialchars($relatedEvent['event_category'] ?? 'Other'); ?></span>
+                                <h3 class="card-title"><?php echo htmlspecialchars($relatedEvent['event_name']); ?></h3>
+                                <p class="text-muted small"><?php echo htmlspecialchars($relatedEvent['venue_name']); ?> · <?php echo htmlspecialchars($relatedEvent['city']); ?></p>
+                                <span class="fw-bold text-primary"><?php echo (float)$relatedEvent['ticket_price'] <= 0 ? 'Free' : 'From ' . htmlspecialchars(formatCurrency($relatedEvent['ticket_price'])); ?></span>
+                            </div>
+                        </a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </section>
+        <?php endif; ?>
     </div>
 </main>
 <?php include __DIR__ . '/includes/footer.php'; ?>

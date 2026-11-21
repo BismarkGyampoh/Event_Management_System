@@ -167,7 +167,7 @@ $totalPages = ceil($totalEvents / $perPage);
                         </div>
                     </div>
                 <?php else: ?>
-                    <?php $usedBrowseImages = []; foreach ($events as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedBrowseImages); ?>
+                    <?php $usedBrowseImages = []; foreach ($events as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedBrowseImages, $event['event_category'] ?? null); ?>
                         <div class="col-xl-4 col-md-6">
                             <a href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="card h-100 border-0 shadow-sm event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
                                 <div class="event-card-media">

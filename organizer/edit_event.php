@@ -279,8 +279,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label" for="eventCover">Change cover photo</label>
-                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp">
+                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview">
                                             <small class="text-muted">JPEG, PNG, or WebP, up to 5 MB.</small>
+                                            <figure class="cover-image-preview" id="event-cover-preview" <?php echo empty($event['cover_image_path']) ? 'hidden' : ''; ?>>
+                                                <img src="<?php echo htmlspecialchars(getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="Current event cover photo" data-event-image>
+                                                <figcaption>Current cover photo. Selecting a new image will replace this preview.</figcaption>
+                                            </figure>
                                         </div>
                                     </div>
                                     

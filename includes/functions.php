@@ -110,28 +110,25 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
     }
 
     $categoryImages = [
-        'Arts & Culture' => 'photo-1503095396549-807759245b35',
-        'Community' => 'photo-1511632765486-a01980e01a18',
-        'Food & Drink' => 'photo-1517248135467-4c7edcad34c4',
-        'Health & Wellness' => 'photo-1544367567-0f2fcb009e0b',
-        'Learning' => 'photo-1524178232363-1fb2b075b655',
-        'Music' => 'photo-1506157786151-b8491531f063',
-        'Nightlife' => 'photo-1470229722913-7c0e2dbbafd3',
-        'Sports' => 'photo-1461896836934-ffe607ba821e',
-        'Technology' => 'photo-1540575467063-178a50c2df87',
-        'Other' => 'photo-1511795409834-ef04bbd61622',
+        'Arts & Culture' => ['photo-1503095396549-807759245b35', 'photo-1531058020387-3be344556be6', 'photo-1571260899304-425eee4c7efc'],
+        'Community' => ['photo-1511632765486-a01980e01a18', 'photo-1528605248644-14dd04022da1', 'photo-1527529482837-4698179dc6ce'],
+        'Food & Drink' => ['photo-1517248135467-4c7edcad34c4', 'photo-1414235077428-338989a2e8c0', 'photo-1555939594-58d7cb561ad1'],
+        'Health & Wellness' => ['photo-1544367567-0f2fcb009e0b', 'photo-1506126613408-eca07ce68773', 'photo-1518611012118-696072aa579a'],
+        'Learning' => ['photo-1524178232363-1fb2b075b655', 'photo-1509062522246-3755977927d7', 'photo-1523240795612-9a054b0db644'],
+        'Music' => ['photo-1506157786151-b8491531f063', 'photo-1501386761578-eac5c94b800a', 'photo-1514525253161-7a46d19cd819', 'photo-1492684223066-81342ee5ff30'],
+        'Nightlife' => ['photo-1470229722913-7c0e2dbbafd3', 'photo-1533174072545-7a4b6ad7a6c3', 'photo-1514525253161-7a46d19cd819'],
+        'Sports' => ['photo-1461896836934-ffe607ba821e', 'photo-1540747913346-19e32dc3e97e', 'photo-1517649763962-0c623066013b'],
+        'Technology' => ['photo-1540575467063-178a50c2df87', 'photo-1517245386807-bb43f82c33c4', 'photo-1587825140708-dfaf72ae4b04'],
+        'Other' => ['photo-1511795409834-ef04bbd61622', 'photo-1478146896981-b80fe463b330', 'photo-1530103862676-de8c9debad1d'],
     ];
-    $image = $categoryImages[$category] ?? $categoryImages['Other'];
-    if (!isset($categoryImages[$category ?? ''])) {
-        $fallbackImages = array_values($categoryImages);
-        $image = $fallbackImages[abs((int)$eventId) % count($fallbackImages)];
-    }
+    $imagePool = $categoryImages[$category] ?? array_merge(...array_values($categoryImages));
+    $image = $imagePool[abs((int)$eventId) % count($imagePool)];
     return 'https://images.unsplash.com/' . $image . '?auto=format&fit=crop&w=1000&q=84';
 }
 
 /** Choose a distinct photographic fallback for each card on the current page. */
-function getUniqueEventImageUrl($eventId, $coverImagePath = null, &$usedImageUrls = []) {
-    $imageUrl = getEventImageUrl($eventId, $coverImagePath, null);
+function getUniqueEventImageUrl($eventId, $coverImagePath = null, &$usedImageUrls = [], $category = null) {
+    $imageUrl = getEventImageUrl($eventId, $coverImagePath, $category);
     $localCoverExists = is_string($coverImagePath)
         && preg_match('/\Aevent-covers\/[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $coverImagePath)
         && is_file(__DIR__ . '/../assets/' . str_replace('/', DIRECTORY_SEPARATOR, $coverImagePath));
@@ -143,7 +140,7 @@ function getUniqueEventImageUrl($eventId, $coverImagePath = null, &$usedImageUrl
     $attempts = 0;
     while (in_array($imageUrl, $usedImageUrls, true) && $attempts < 10) {
         $candidateId++;
-        $imageUrl = getEventImageUrl($candidateId, null, null);
+        $imageUrl = getEventImageUrl($candidateId, null, $category);
         $attempts++;
     }
     $usedImageUrls[] = $imageUrl;

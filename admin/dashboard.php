@@ -215,12 +215,14 @@ try {
                                                 </tr>
                                             </thead>
                                             <tbody>
+                                                <?php $usedAdminEventImages = []; ?>
                                                 <?php foreach ($recentEvents as $event): ?>
                                                     <tr>
                                                         <td>
-                                                            <a href="#" class="text-decoration-none fw-bold">
-                                                                <?php echo htmlspecialchars($event['event_name']); ?>
-                                                            </a>
+                                                            <div class="managed-event-cell">
+                                                                <img class="event-thumb" src="<?php echo htmlspecialchars(getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedAdminEventImages, $event['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="88" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                                                <strong><?php echo htmlspecialchars($event['event_name']); ?></strong>
+                                                            </div>
                                                         </td>
                                                         <td><?php echo htmlspecialchars($event['organizer_name']); ?></td>
                                                         <td><?php echo formatDate($event['event_date']); ?></td>

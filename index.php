@@ -24,6 +24,43 @@ try {
     $upcomingEvents = [];
 }
 
+$trendingEvents = [];
+try {
+    $upcomingIds = array_map('intval', array_column($upcomingEvents, 'event_id'));
+    $excludeUpcoming = $upcomingIds ? 'AND e.event_id NOT IN (' . implode(',', $upcomingIds) . ')' : '';
+    $trendingEvents = fetchAll("
+        SELECT e.*, o.full_name AS organizer_name, v.venue_name, v.city,
+               COALESCE(sales.recent_ticket_sales, 0) AS recent_ticket_sales,
+               GREATEST(0, e.max_capacity - (
+                   SELECT COUNT(*) FROM Tickets_007 available
+                   WHERE available.event_id = e.event_id
+                     AND available.ticket_status NOT IN ('cancelled', 'expired')
+               )) AS available_tickets
+        FROM Events_007 e
+        INNER JOIN Organizers_007 o ON o.organizer_id = e.organizer_id
+        INNER JOIN Venues_007 v ON v.venue_id = e.venue_id
+        INNER JOIN (
+            SELECT event_id,
+                COUNT(*) FILTER (WHERE booking_date >= CURRENT_TIMESTAMP - INTERVAL '30 days') AS recent_ticket_sales,
+                COUNT(*) AS tickets_sold
+            FROM Tickets_007
+            WHERE ticket_status IN ('confirmed', 'checked_in', 'used')
+            GROUP BY event_id
+            HAVING COUNT(*) FILTER (WHERE booking_date >= CURRENT_TIMESTAMP - INTERVAL '30 days') > 0
+        ) sales ON sales.event_id = e.event_id
+        WHERE e.event_status = 'published'
+          AND e.event_date > CURRENT_TIMESTAMP
+          AND o.approval_status = 'approved'
+          $excludeUpcoming
+        ORDER BY sales.recent_ticket_sales DESC, sales.tickets_sold DESC, e.event_date ASC
+        LIMIT 3
+    ");
+} catch (PDOException $e) {
+    error_log('Unable to load trending events: ' . $e->getMessage());
+    $trendingEvents = [];
+}
+$usedHomeImages = [];
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -59,12 +96,18 @@ try {
                     </div>
                     <form class="hero-search" action="<?php echo getBaseUrl(); ?>browse_events.php" method="GET" role="search">
                         <label class="visually-hidden" for="homeEventSearch">Search events</label>
-                        <i class="fas fa-search" aria-hidden="true"></i>
                         <input id="homeEventSearch" class="form-control" type="search" name="search" placeholder="Search events or categories">
                         <label class="visually-hidden" for="homeEventDate">From date</label>
                         <input id="homeEventDate" type="date" name="date_from" aria-label="From date">
                         <label class="visually-hidden" for="homeEventCity">City</label>
                         <input id="homeEventCity" type="search" name="city" placeholder="City">
+                        <label class="visually-hidden" for="homeEventCategory">Event category</label>
+                        <select id="homeEventCategory" name="category" aria-label="Choose a category">
+                            <option value="">Any category</option>
+                            <?php foreach (getEventCategories() as $homeCategory): ?>
+                                <option value="<?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($homeCategory); ?></option>
+                            <?php endforeach; ?>
+                        </select>
                         <button class="btn btn-primary" type="submit">Find events</button>
                     </form>
                 </div>
@@ -136,7 +179,7 @@ try {
             <div class="home-section-heading d-flex justify-content-between align-items-end gap-3">
                 <div>
                     <p class="section-eyebrow">On the calendar</p>
-                    <h2>Coming up</h2>
+                    <h2>Upcoming events</h2>
                 </div>
                 <a href="<?php echo getBaseUrl(); ?>browse_events.php" class="btn btn-outline-primary">
                     Browse all <i class="fas fa-arrow-right ms-1"></i>
@@ -152,7 +195,7 @@ try {
                 </div>
             <?php else: ?>
                 <div class="row g-4">
-                    <?php $usedHomeImages = []; foreach ($upcomingEvents as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedHomeImages); ?>
+                    <?php foreach ($upcomingEvents as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedHomeImages, $event['event_category'] ?? null); ?>
                         <div class="col-xl-4 col-md-6">
                             <a href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="card h-100 border-0 shadow-sm event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
                                 <div class="event-card-media">
@@ -201,6 +244,45 @@ try {
             <?php endif; ?>
         </div>
     </section>
+
+    <?php if ($trendingEvents): ?>
+    <section class="popular-events-section" aria-labelledby="trending-events-heading">
+        <div class="container">
+            <div class="home-section-heading">
+                <div>
+                    <p class="section-eyebrow">The crowd is finding its way</p>
+                    <h2 id="trending-events-heading">Trending this month</h2>
+                    <p class="home-section-intro">Upcoming events with the most confirmed ticket activity in the last 30 days.</p>
+                </div>
+                <a href="<?php echo getBaseUrl(); ?>browse_events.php" class="btn btn-outline-primary">Discover more <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="row g-4">
+                <?php foreach ($trendingEvents as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedHomeImages, $event['event_category'] ?? null); ?>
+                    <div class="col-xl-4 col-md-6">
+                        <a href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="card h-100 event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <div class="event-card-media">
+                                <img class="event-card-image" src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'an upcoming event'); ?>" width="640" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                <time class="event-date-chip" datetime="<?php echo htmlspecialchars(date('Y-m-d', strtotime($event['event_date']))); ?>">
+                                    <span><?php echo htmlspecialchars(date('M', strtotime($event['event_date']))); ?></span>
+                                    <strong><?php echo htmlspecialchars(date('d', strtotime($event['event_date']))); ?></strong>
+                                </time>
+                            </div>
+                            <div class="card-body">
+                                <span class="event-category-label"><?php echo htmlspecialchars($event['event_category'] ?? 'Other'); ?></span>
+                                <h3 class="card-title"><?php echo htmlspecialchars($event['event_name']); ?></h3>
+                                <p class="text-muted small"><?php echo htmlspecialchars($event['venue_name']); ?> · <?php echo htmlspecialchars($event['city']); ?></p>
+                                <div class="d-flex justify-content-between align-items-center mt-3">
+                                    <span class="fw-bold text-primary"><?php echo (float)$event['ticket_price'] <= 0 ? 'Free' : 'From ' . htmlspecialchars(formatCurrency($event['ticket_price'])); ?></span>
+                                    <span class="popular-event-proof"><?php echo number_format((int)$event['recent_ticket_sales']); ?> tickets · 30 days</span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <section class="organizer-cta">
         <div class="container">

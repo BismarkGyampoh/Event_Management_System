@@ -1,6 +1,8 @@
 /* EventMS progressive enhancements. Every page remains usable without JavaScript. */
 document.addEventListener('DOMContentLoaded', function () {
   replaceLegacyIcons();
+  initializeEventImageFallbacks();
+  initializeCoverPreviews();
   document.querySelectorAll('.btn-close:not([aria-label])').forEach(function (button) { button.setAttribute('aria-label', 'Close'); });
   document.querySelectorAll('.modal').forEach(function (modal) { modal.setAttribute('aria-hidden', 'true'); });
   var menuButton = document.querySelector('.menu-toggle');
@@ -163,6 +165,43 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 });
 
+function initializeEventImageFallbacks() {
+  var brandLink = document.querySelector('.wordmark');
+  var fallbackUrl = new URL('assets/event-fallback.svg', brandLink ? brandLink.href : document.baseURI).href;
+  document.querySelectorAll('img[data-event-image], img.event-card-image, .hero-photo img, .event-detail-hero img, .auth-story img, .booking-event-image, .dashboard-discovery-image img').forEach(function (image) {
+    function showFallback() {
+      if (image.dataset.fallbackApplied === 'true') return;
+      image.dataset.fallbackApplied = 'true';
+      image.src = fallbackUrl;
+    }
+    image.addEventListener('error', showFallback, { once: true });
+    if (image.complete && image.naturalWidth === 0) showFallback();
+  });
+}
+
+function initializeCoverPreviews() {
+  document.querySelectorAll('input[type="file"][data-preview-target]').forEach(function (input) {
+    var preview = document.getElementById(input.dataset.previewTarget);
+    var image = preview && preview.querySelector('img');
+    if (!preview || !image) return;
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      if (!/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size > 5 * 1024 * 1024) {
+        input.value = '';
+        showToast('Choose a JPEG, PNG or WebP image smaller than 5 MB.', 'warning');
+        return;
+      }
+      if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+      var objectUrl = URL.createObjectURL(file);
+      image.dataset.objectUrl = objectUrl;
+      image.src = objectUrl;
+      image.alt = 'Preview of ' + file.name;
+      preview.hidden = false;
+    });
+  });
+}
+
 function replaceLegacyIcons() {
   var iconPaths = {
     calendar: 'M8 2v4m8-4v4M4 10h16M5 4h14a1 1 0 0 1 1 1v15H4V5a1 1 0 0 1 1-1z',
@@ -234,11 +273,20 @@ function showLoading(element) {
 }
 function hideLoading(loader) { if (loader && loader.parentNode) loader.remove(); }
 function showToast(message, type) {
+  var stack = document.querySelector('.toast-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.className = 'toast-stack';
+    stack.setAttribute('role', 'region');
+    stack.setAttribute('aria-label', 'Notifications');
+    stack.setAttribute('aria-live', 'polite');
+    document.body.appendChild(stack);
+  }
   var alert = document.createElement('div');
   var allowed = ['success', 'danger', 'warning', 'info'];
   alert.className = 'alert alert-' + (allowed.indexOf(type) >= 0 ? type : 'info');
   alert.setAttribute('role', 'status'); alert.textContent = String(message);
-  document.body.appendChild(alert); window.setTimeout(function () { alert.remove(); }, 5000);
+  stack.appendChild(alert); window.setTimeout(function () { alert.remove(); if (!stack.childElementCount) stack.remove(); }, 5000);
 }
 function confirmAction(message, callback) {
   if (typeof callback === 'function') callback(window.confirm(message || 'Are you sure?'));

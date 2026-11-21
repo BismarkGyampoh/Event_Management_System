@@ -98,37 +98,45 @@ if (!$completed && $token !== '' && $error === '') {
     <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
-<body class="auth-page d-flex align-items-center py-5">
-    <main class="container">
+<body class="auth-page auth-page--recovery">
+    <main id="main-content" class="container">
         <div class="row justify-content-center">
-            <section class="col-md-6 login-card">
-                <h1 class="h3">Choose a new password</h1>
-                <?php if ($completed): ?>
-                    <div class="alert alert-success" role="status">Your password has been updated.</div>
-                    <a class="btn btn-primary w-100" href="<?php echo getBaseUrl(); ?>login.php">Sign in</a>
-                <?php elseif ($error !== ''): ?>
-                    <div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></div>
-                    <a href="<?php echo getBaseUrl(); ?>forgot_password.php">Request another reset link</a>
-                <?php elseif ($tokenValid): ?>
-                    <form method="post" action="<?php echo getBaseUrl(); ?>reset_password.php">
-                        <?php echo csrfTokenField(); ?>
-                        <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
-                        <div class="mb-3">
-                            <label class="form-label" for="password">New password</label>
-                            <input class="form-control" type="password" id="password" name="password" autocomplete="new-password" minlength="12" required>
-                        </div>
-                        <div class="mb-4">
-                            <label class="form-label" for="confirm-password">Confirm new password</label>
-                            <input class="form-control" type="password" id="confirm-password" name="confirm_password" autocomplete="new-password" minlength="12" required>
-                        </div>
-                        <button class="btn btn-primary w-100" type="submit">Update password</button>
-                    </form>
-                <?php else: ?>
-                    <div class="alert alert-danger" role="alert">This reset link is invalid or expired. Request a new one.</div>
-                    <a href="<?php echo getBaseUrl(); ?>forgot_password.php">Request another reset link</a>
-                <?php endif; ?>
-            </section>
+            <aside class="col-md-6 auth-story">
+                <img src="<?php echo htmlspecialchars(getEventImageUrl(8, null, 'Music'), ENT_QUOTES, 'UTF-8'); ?>" alt="A live music event" width="900" height="1100" fetchpriority="high">
+                <div class="auth-story__copy"><a class="wordmark wordmark--footer" href="<?php echo getBaseUrl(); ?>"><span class="wordmark__symbol" aria-hidden="true">e</span>eventms</a><p>A fresh start for your account.</p></div>
+            </aside>
+            <div class="col-md-6">
+                <section class="login-card">
+                    <p class="section-eyebrow">Account access</p>
+                    <h1 class="h3">Choose a new password</h1>
+                    <?php if ($completed): ?>
+                        <div class="alert alert-success" role="status">Your password has been updated.</div>
+                        <a class="btn btn-primary w-100" href="<?php echo getBaseUrl(); ?>login.php">Sign in</a>
+                    <?php elseif ($error !== ''): ?>
+                        <div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></div>
+                        <a href="<?php echo getBaseUrl(); ?>forgot_password.php">Request another reset link</a>
+                    <?php elseif ($tokenValid): ?>
+                        <form method="post" action="<?php echo getBaseUrl(); ?>reset_password.php">
+                            <?php echo csrfTokenField(); ?>
+                            <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
+                            <div class="mb-3">
+                                <label class="form-label" for="password">New password</label>
+                                <input class="form-control" type="password" id="password" name="password" autocomplete="new-password" minlength="12" required>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label" for="confirm-password">Confirm new password</label>
+                                <input class="form-control" type="password" id="confirm-password" name="confirm_password" autocomplete="new-password" minlength="12" required>
+                            </div>
+                            <button class="btn btn-primary w-100" type="submit">Update password</button>
+                        </form>
+                    <?php else: ?>
+                        <div class="alert alert-danger" role="alert">This reset link is invalid or expired. Request a new one.</div>
+                        <a href="<?php echo getBaseUrl(); ?>forgot_password.php">Request another reset link</a>
+                    <?php endif; ?>
+                </section>
+            </div>
         </div>
     </main>
+    <?php include __DIR__ . '/includes/footer.php'; ?>
 </body>
 </html>

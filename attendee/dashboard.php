@@ -18,6 +18,7 @@ try {
     $myBookings = fetchAll("
         SELECT t.ticket_id, t.ticket_number, t.ticket_status, t.booking_date,
                e.event_name, e.event_date, e.ticket_price, e.event_id,
+               e.cover_image_path, e.event_category,
                v.venue_name, v.city, v.address
         FROM Tickets_007 t
         INNER JOIN Events_007 e ON t.event_id = e.event_id
@@ -176,8 +177,9 @@ try {
                                     </div>
                                 <?php else: ?>
                                     <div class="list-group list-group-flush attendee-bookings-list">
-                                        <?php foreach ($myBookings as $booking): ?>
-                                            <div class="list-group-item">
+                                        <?php $usedAttendeeBookingImages = []; foreach ($myBookings as $booking): ?>
+                                            <div class="list-group-item attendee-booking-item">
+                                                <img class="event-thumb" src="<?php echo htmlspecialchars(getUniqueEventImageUrl($booking['event_id'], $booking['cover_image_path'] ?? null, $usedAttendeeBookingImages, $booking['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="88" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
                                                 <div class="d-flex justify-content-between align-items-start">
                                                     <div>
                                                         <h6 class="mb-1"><?php echo htmlspecialchars($booking['event_name']); ?></h6>
@@ -211,9 +213,9 @@ try {
                                 <?php if (empty($upcomingEvents)): ?>
                                     <p class="text-muted text-center py-4">No upcoming events.</p>
                                 <?php else: ?>
-                                    <?php foreach ($upcomingEvents as $event): ?>
+                                    <?php $usedDashboardImages = []; foreach ($upcomingEvents as $event): $dashboardEventImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedDashboardImages, $event['event_category'] ?? null); ?>
                                         <div class="dashboard-discovery-event">
-                                            <a href="../event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="dashboard-discovery-image" aria-label="View <?php echo htmlspecialchars($event['event_name']); ?>"><img src="<?php echo htmlspecialchars(getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null)); ?>" alt="" loading="lazy"></a>
+                                            <a href="../event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="dashboard-discovery-image" aria-label="View <?php echo htmlspecialchars($event['event_name']); ?>"><img src="<?php echo htmlspecialchars($dashboardEventImage, ENT_QUOTES, 'UTF-8'); ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>
                                             <div class="dashboard-discovery-copy">
                                                 <span class="event-category-label"><?php echo htmlspecialchars($event['event_category'] ?? 'Other'); ?></span>
                                                 <h6><a href="../event_details.php?event_id=<?php echo (int)$event['event_id']; ?>"><?php echo htmlspecialchars($event['event_name']); ?></a></h6>

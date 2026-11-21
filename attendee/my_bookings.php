@@ -73,6 +73,7 @@ try {
     $bookings = fetchAll("
         SELECT t.ticket_id, t.ticket_number, t.ticket_status, t.booking_date,
                e.event_name, e.event_date, e.ticket_price, e.event_id, e.event_status,
+               e.cover_image_path, e.event_category,
                v.venue_name, v.city, v.address, b.booking_id AS marketplace_booking_id, b.status AS marketplace_booking_status,
                p.amount as payment_amount, p.payment_status as payment_status, p.payment_method
         FROM Tickets_007 t
@@ -183,13 +184,17 @@ $totalPages = ceil($totalBookings / $perPage);
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        <?php $usedBookingImages = []; ?>
                                         <?php foreach ($bookings as $booking): ?>
                                             <tr>
                                                 <td>
                                                     <code><?php echo htmlspecialchars($booking['ticket_number']); ?></code>
                                                 </td>
                                                 <td>
-                                                    <strong><?php echo htmlspecialchars($booking['event_name']); ?></strong>
+                                                    <div class="managed-event-cell">
+                                                        <img class="event-thumb" src="<?php echo htmlspecialchars(getUniqueEventImageUrl($booking['event_id'], $booking['cover_image_path'] ?? null, $usedBookingImages, $booking['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="88" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                                        <strong><?php echo htmlspecialchars($booking['event_name']); ?></strong>
+                                                    </div>
                                                     <?php if ($booking['event_status'] === 'cancelled'): ?>
                                                         <br><span class="badge bg-danger">Event cancelled</span>
                                                     <?php endif; ?>

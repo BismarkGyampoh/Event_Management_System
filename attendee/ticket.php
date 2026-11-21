@@ -17,7 +17,8 @@ $ticketId = (int)($_GET['ticket_id'] ?? 0);
 // Get ticket details
 $ticket = fetchOne("
     SELECT t.ticket_id, t.ticket_number, t.ticket_status, t.booking_date, t.check_in_time,
-           e.event_name, e.event_description, e.event_date, e.end_date, e.ticket_price, e.event_status,
+           e.event_id, e.event_name, e.event_description, e.event_date, e.end_date, e.ticket_price, e.event_status,
+           e.cover_image_path, e.event_category,
            v.venue_name, v.address as venue_address, v.city,
            a.full_name as attendee_name, a.email as attendee_email,
            p.amount as payment_amount, p.payment_status
@@ -38,6 +39,7 @@ if (!$ticket) {
 $ticketIsValid = $ticket['payment_status'] === 'completed'
     && $ticket['event_status'] === 'published'
     && in_array($ticket['ticket_status'], ['confirmed', 'checked_in'], true);
+$ticketCoverUrl = getEventImageUrl($ticket['event_id'], $ticket['cover_image_path'] ?? null, $ticket['event_category'] ?? null);
 
 // Handle download request
 if (isset($_GET['download'])) {
@@ -65,6 +67,7 @@ if (isset($_GET['download'])) {
     </head>
     <body class="ticket-download">
         <div class="ticket">
+            <div class="ticket-cover"><img src="' . htmlspecialchars($ticketCoverUrl, ENT_QUOTES, 'UTF-8') . '" alt=""></div>
             <div class="header">
                 <h1>' . htmlspecialchars($ticket['event_name']) . '</h1>
                 <p>Official Event Ticket</p>
@@ -124,6 +127,9 @@ $ticketNumberJson = json_encode($ticket['ticket_number'], JSON_HEX_TAG | JSON_HE
                 
                 <div class="ticket-card">
                     <div class="ticket-inner">
+                        <div class="ticket-cover">
+                            <img src="<?php echo htmlspecialchars($ticketCoverUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="" width="900" height="420" fetchpriority="high" data-event-image>
+                        </div>
                         <div class="ticket-header">
                             <span class="badge bg-primary status-badge mb-3">
                                 <i class="fas fa-ticket-alt me-1"></i><?php echo $ticketIsValid ? 'Official Event Ticket' : 'Booking Summary'; ?>

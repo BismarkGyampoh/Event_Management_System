@@ -122,6 +122,53 @@ try {
     $analyticsError = true;
     $stats = ['total_events' => 0, 'published_events' => 0, 'total_tickets' => 0, 'total_revenue' => 0];
 }
+
+$recentRegistrations = [];
+$recentTransactions = [];
+$activityError = false;
+try {
+    $recentRegistrations = fetchAll("
+        SELECT e.event_name, a.full_name, t.booking_date, t.ticket_status
+        FROM Tickets_007 t
+        JOIN Events_007 e ON e.event_id = t.event_id
+        JOIN Attendees_007 a ON a.attendee_id = t.attendee_id
+        WHERE e.organizer_id = ?
+        ORDER BY t.booking_date DESC, t.ticket_id DESC
+        LIMIT 6
+    ", [$organizerId]);
+
+    $recentTransactions = fetchAll("
+        SELECT transaction_date, event_name, payment_method, payment_status, amount
+        FROM (
+            SELECT COALESCE(payment.verified_at, b.paid_at, b.created_at) AS transaction_date,
+                e.event_name, 'Online'::text AS payment_method, b.status AS payment_status,
+                b.gross_minor::numeric / 100 AS amount
+            FROM BookingOrders_007 b
+            JOIN Events_007 e ON e.event_id = b.event_id
+            JOIN LATERAL (
+                SELECT mp.status, mp.verified_at
+                FROM MarketplacePayments_007 mp
+                WHERE mp.booking_id = b.booking_id AND mp.status IN ('success', 'reversed')
+                ORDER BY mp.verified_at DESC NULLS LAST, mp.marketplace_payment_id DESC
+                LIMIT 1
+            ) payment ON TRUE
+            WHERE b.organizer_id = ?
+            UNION ALL
+            SELECT p.payment_date AS transaction_date, e.event_name,
+                'Pay in person'::text AS payment_method, p.payment_status, p.amount
+            FROM Payments_007 p
+            JOIN Tickets_007 t ON t.ticket_id = p.ticket_id
+            JOIN Events_007 e ON e.event_id = t.event_id
+            WHERE e.organizer_id = ? AND p.payment_method = 'cash'
+                AND p.payment_status = 'completed'
+        ) activity
+        ORDER BY transaction_date DESC
+        LIMIT 6
+    ", [$organizerId, $organizerId]);
+} catch (Throwable $e) {
+    error_log('Organizer recent activity could not be loaded.');
+    $activityError = true;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -307,6 +354,67 @@ try {
                 </section>
                 <?php endif; ?>
 
+                <?php if ($approvalStatus === 'approved'): ?>
+                <section class="row g-4 mb-4" aria-label="Recent registrations and transactions">
+                    <div class="col-lg-6">
+                        <div class="card dashboard-panel h-100">
+                            <div class="card-header bg-white"><h2 class="h5 mb-0">Recent registrations</h2><a href="view_booking.php" class="btn btn-sm btn-outline-primary">View bookings</a></div>
+                            <div class="card-body">
+                                <?php if ($activityError): ?>
+                                    <p class="text-muted mb-0">Recent registrations are temporarily unavailable.</p>
+                                <?php elseif ($recentRegistrations): ?>
+                                    <ul class="activity-list">
+                                        <?php foreach ($recentRegistrations as $registration): ?>
+                                            <li class="activity-list__item">
+                                                <span class="activity-list__marker" aria-hidden="true"></span>
+                                                <div class="activity-list__copy">
+                                                    <strong><?php echo htmlspecialchars($registration['full_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></strong>
+                                                    <span><?php echo htmlspecialchars($registration['event_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></span>
+                                                </div>
+                                                <div class="activity-list__meta">
+                                                    <span class="badge bg-<?php echo getStatusBadgeClass($registration['ticket_status']); ?>"><?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $registration['ticket_status']))); ?></span>
+                                                    <time><?php echo htmlspecialchars(date('M j', strtotime($registration['booking_date']))); ?></time>
+                                                </div>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <p class="text-muted mb-0">No registrations have been recorded yet.</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="card dashboard-panel h-100">
+                            <div class="card-header bg-white"><h2 class="h5 mb-0">Recent transactions</h2><a href="transactions.php" class="btn btn-sm btn-outline-primary">View transactions</a></div>
+                            <div class="card-body">
+                                <?php if ($activityError): ?>
+                                    <p class="text-muted mb-0">Recent transactions are temporarily unavailable.</p>
+                                <?php elseif ($recentTransactions): ?>
+                                    <ul class="activity-list">
+                                        <?php foreach ($recentTransactions as $transaction): ?>
+                                            <li class="activity-list__item">
+                                                <span class="activity-list__marker activity-list__marker--payment" aria-hidden="true"></span>
+                                                <div class="activity-list__copy">
+                                                    <strong><?php echo htmlspecialchars($transaction['event_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></strong>
+                                                    <span><?php echo htmlspecialchars($transaction['payment_method']); ?> · <?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $transaction['payment_status']))); ?></span>
+                                                </div>
+                                                <div class="activity-list__meta">
+                                                    <strong><?php echo htmlspecialchars(formatCurrency($transaction['amount'])); ?></strong>
+                                                    <time><?php echo htmlspecialchars(date('M j', strtotime($transaction['transaction_date']))); ?></time>
+                                                </div>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <p class="text-muted mb-0">No completed transactions have been recorded yet.</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <?php endif; ?>
+
                 <!-- My Events -->
                 <div class="card border-0 shadow-sm dashboard-panel">
                     <div class="card-header bg-white d-flex justify-content-between align-items-center">
@@ -338,10 +446,14 @@ try {
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        <?php $usedOrganizerEventImages = []; ?>
                                         <?php foreach (array_slice($myEvents, 0, 5) as $event): ?>
                                             <tr>
                                                 <td>
-                                                    <strong><?php echo htmlspecialchars($event['event_name']); ?></strong>
+                                                    <div class="managed-event-cell">
+                                                        <img class="event-thumb" src="<?php echo htmlspecialchars(getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedOrganizerEventImages, $event['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="88" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                                        <strong><?php echo htmlspecialchars($event['event_name']); ?></strong>
+                                                    </div>
                                                 </td>
                                                 <td><?php echo formatDate($event['event_date']); ?></td>
                                                 <td><?php echo htmlspecialchars($event['venue_name']); ?></td>

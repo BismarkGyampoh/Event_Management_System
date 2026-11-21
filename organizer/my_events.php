@@ -119,11 +119,15 @@ try {
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        <?php $usedEventImages = []; ?>
                                         <?php foreach ($events as $event): ?>
                                             <tr>
                                                 <td>
-                                                    <strong><?php echo htmlspecialchars($event['event_name']); ?></strong>
-                                                    <br><small class="text-muted"><?php echo truncateText($event['event_description'] ?? '', 50); ?></small>
+                                                    <div class="managed-event-cell">
+                                                        <img class="event-thumb" src="<?php echo htmlspecialchars(getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedEventImages, $event['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="88" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                                        <div><strong><?php echo htmlspecialchars($event['event_name']); ?></strong>
+                                                            <br><small class="text-muted"><?php echo truncateText($event['event_description'] ?? '', 50); ?></small></div>
+                                                    </div>
                                                 </td>
                                                 <td>
                                                     <?php echo formatDate($event['event_date']); ?>
