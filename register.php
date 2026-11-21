@@ -53,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if ($existingAccount) {
-                $errors[] = 'An account already uses that email. Try signing in instead.';
+                setFlashMessage('info', 'If the details were eligible, your account is ready. Sign in to continue.');
+                redirect(getBaseUrl() . 'login.php');
             } else {
                 $pdo = getDbConnection();
                 $pdo->beginTransaction();
@@ -79,19 +80,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw $e;
                 }
 
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = $attendeeId;
-                $_SESSION['user_role'] = 'attendee';
-                $_SESSION['user_name'] = $fullName;
-                $_SESSION['user_email'] = $email;
-                $_SESSION['loyalty_points'] = 0;
-
-                setFlashMessage('success', 'Your attendee account is ready.');
-                redirect(getBaseUrl() . 'attendee/dashboard.php');
+                setFlashMessage('info', 'If the details were eligible, your account is ready. Sign in to continue.');
+                redirect(getBaseUrl() . 'login.php');
             }
         } catch (PDOException $e) {
             if ($e->getCode() === '23505') {
-                $errors[] = 'An account already uses that email. Try signing in instead.';
+                setFlashMessage('info', 'If the details were eligible, your account is ready. Sign in to continue.');
+                redirect(getBaseUrl() . 'login.php');
             } else {
                 error_log('Attendee registration error: ' . $e->getMessage());
                 $errors[] = 'We could not create your account right now. Please try again.';
@@ -122,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="text-center mb-4">
                         <i class="fas fa-calendar-alt text-primary mb-3"></i>
                         <h1 class="h3 fw-bold">Join EventMS</h1>
-                        <p class="text-muted mb-0">Create an attendee account to book events.</p>
+          <p class="text-muted mb-0">Create an attendee account to book events.</p>
                     </div>
 
                     <?php if ($errors): ?>
@@ -172,6 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         Already have an account?
                         <a href="<?php echo getBaseUrl(); ?>login.php">Sign in</a>
                     </p>
+                    <p class="text-center mt-3 mb-0">Planning to host events? <a href="<?php echo getBaseUrl(); ?>organizer/apply.php">Apply for an organizer account</a></p>
                     <p class="text-center mt-3 mb-0">
                         <a class="small text-muted" href="<?php echo getBaseUrl(); ?>">Back to events</a>
                     </p>

@@ -26,7 +26,7 @@ $event = fetchOne("
     FROM Events_007 e
     INNER JOIN Organizers_007 o ON e.organizer_id = o.organizer_id
     INNER JOIN Venues_007 v ON e.venue_id = v.venue_id
-    WHERE e.event_id = ? AND e.event_status = 'published'
+    WHERE e.event_id = ? AND e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP AND o.approval_status = 'approved'
 ", [$eventId]);
 
 if (!$event) {

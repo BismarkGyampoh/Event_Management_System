@@ -128,7 +128,7 @@ $totalPages = ceil($totalLogs / $perPage);
                     <h1 class="h2"><i class="fas fa-history me-2"></i>Audit Logs</h1>
                     <div class="btn-toolbar mb-2 mb-md-0">
                         <div class="btn-group me-2">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportLogs()">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-export-href="<?php echo htmlspecialchars('export_logs.php?' . http_build_query($_GET), ENT_QUOTES, 'UTF-8'); ?>">
                                 <i class="fas fa-download me-1"></i>Export
                             </button>
                         </div>
@@ -297,12 +297,6 @@ $totalPages = ceil($totalLogs / $perPage);
             </main>
         </div>
     </div>
-    
-    <script>
-        function exportLogs() {
-            window.location.href = 'export_logs.php?<?php echo http_build_query($_GET); ?>';
-        }
-    </script>
     
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </body>

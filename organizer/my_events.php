@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-requireRole(['organizer']);
+requireOrganizerApproval(true);
 
 $pageTitle = 'My Events - Organizer Dashboard';
 $organizerId = getCurrentUserId();

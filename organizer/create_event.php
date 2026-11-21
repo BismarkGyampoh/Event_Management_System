@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-requireRole(['organizer']);
+$approvalStatus = requireOrganizerApproval(true);
 
 $pageTitle = 'Create Event - Organizer Dashboard';
 $organizerId = getCurrentUserId();
@@ -37,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ticketPrice = filter_var($ticketPriceRaw, FILTER_VALIDATE_FLOAT);
         $maxCapacity = filter_var($_POST['max_capacity'] ?? null, FILTER_VALIDATE_INT);
         $eventStatus = $_POST['event_status'] ?? 'draft';
+        if ($approvalStatus === 'pending') $eventStatus = 'draft';
         $eventDate = parseEventDateTime($eventDateRaw);
         $endDate = $endDateRaw === '' ? null : parseEventDateTime($endDateRaw);
         $venue = $venueId > 0 ? fetchOne('SELECT capacity FROM Venues_007 WHERE venue_id = :venue_id', [':venue_id' => $venueId]) : null;
@@ -56,6 +57,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $coverImagePath = null;
             try {
                 $pdo->beginTransaction();
+                $lockedApproval = $pdo->prepare('SELECT approval_status FROM Organizers_007 WHERE organizer_id = ? FOR UPDATE');
+                $lockedApproval->execute([$organizerId]);
+                $writeApprovalStatus = $lockedApproval->fetchColumn();
+                if (!in_array($writeApprovalStatus, ['pending', 'approved'], true)) {
+                    throw new RuntimeException('This organizer account is not active.');
+                }
+                if ($writeApprovalStatus === 'pending') $eventStatus = 'draft';
                 $coverImagePath = saveEventCoverUpload($_FILES['cover_image'] ?? null);
                 $sql = "INSERT INTO Events_007 
                         (organizer_id, venue_id, event_name, event_description, event_category, cover_image_path, event_date, end_date, ticket_price, max_capacity, event_status) 
@@ -229,9 +237,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             <label class="form-label" for="event-status">Publication status</label>
                                             <select id="event-status" class="form-select" name="event_status">
                                                 <option value="draft" <?php echo (($_POST['event_status'] ?? 'draft') === 'draft') ? 'selected' : ''; ?>>Draft</option>
-                                                <option value="published" <?php echo (($_POST['event_status'] ?? '') === 'published') ? 'selected' : ''; ?>>Published</option>
+                                                <?php if ($approvalStatus === 'approved'): ?><option value="published" <?php echo (($_POST['event_status'] ?? '') === 'published') ? 'selected' : ''; ?>>Published</option><?php endif; ?>
                                             </select>
-                                            <small class="text-muted">Published events are visible to attendees</small>
+                                            <small class="text-muted"><?php echo $approvalStatus === 'pending' ? 'Your application must be approved before events can be published.' : 'Published events are visible to attendees'; ?></small>
                                         </div>
                                     </div>
                                     

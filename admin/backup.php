@@ -587,7 +587,7 @@ try {
                                                             <i class="fas fa-download"></i>
                                                         </a>
                                                         <?php if (substr($backup['filename'], -3) === '.gz'): ?>
-                                                        <form method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to restore this backup? Current data will be overwritten.');">
+                                                        <form method="POST" class="d-inline" data-confirm="Are you sure you want to restore this backup? Current data will be overwritten.">
                                                             <?php echo csrfTokenField(); ?>
                                                             <input type="hidden" name="action" value="restore_backup">
                                                             <input type="hidden" name="backup_file" value="<?php echo htmlspecialchars($backup['filename']); ?>">
@@ -598,7 +598,7 @@ try {
                                                         <?php endif; ?>
                                                         <a href="delete_backup.php?file=<?php echo urlencode($backup['filename']); ?>" 
                                                            class="btn btn-outline-danger"
-                                                           onclick="return confirm('Are you sure you want to delete this backup?');">
+                                                           data-confirm-click="Are you sure you want to delete this backup?">
                                                             <i class="fas fa-trash"></i>
                                                         </a>
                                                     </div>

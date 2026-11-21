@@ -80,7 +80,7 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $pageTitle; ?></title>
     <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="<?php echo getAssetUrl('js/chart.umd.min.js'); ?>"></script>
 <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
 <body>
@@ -135,10 +135,10 @@ try {
                     <h1 class="h2"><i class="fas fa-chart-bar me-2"></i>Reports & Analytics</h1>
                     <div class="btn-toolbar mb-2 mb-md-0">
                         <div class="btn-group me-2">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-print>
                                 <i class="fas fa-print me-1"></i>Print Report
                             </button>
-                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="exportReport()">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-export-href="export_report.php">
                                 <i class="fas fa-download me-1"></i>Export CSV
                             </button>
                         </div>
@@ -286,7 +286,7 @@ try {
         </div>
     </div>
     
-    <script>
+    <script nonce="<?php echo htmlspecialchars(APP_CSP_NONCE, ENT_QUOTES, 'UTF-8'); ?>">
         // Event Status Pie Chart
         const statusCtx = document.getElementById('statusChart').getContext('2d');
         new Chart(statusCtx, {
@@ -333,9 +333,6 @@ try {
             }
         });
         
-        function exportReport() {
-            window.location.href = 'export_report.php';
-        }
     </script>
     
     <?php include __DIR__ . '/../includes/footer.php'; ?>

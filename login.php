@@ -6,78 +6,10 @@
  */
 
 error_reporting(E_ALL);
-$debugMode = getenv('APP_DEBUG') === '1'
-    && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-ini_set('display_errors', $debugMode ? '1' : '0');
+ini_set('display_errors', '0');
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
-
-// Debug: Test database connection
-if ($debugMode && isset($_GET['test_db'])) {
-    $debugClientAddress = $_SERVER['REMOTE_ADDR'] ?? '';
-    if (!in_array($debugClientAddress, ['127.0.0.1', '::1'], true)) {
-        http_response_code(404);
-        exit;
-    }
-
-    try {
-        $pdo = getDbConnection();
-        echo "<div class='alert alert-success'><strong>✓ Database Connection Successful!</strong></div>";
-        
-        $stmt = $pdo->query("SELECT current_database() AS current_db");
-        $db = $stmt->fetch();
-        echo "<div class='alert alert-info'>Current Database: <strong>" . $db['current_db'] . "</strong></div>";
-        
-        // Check if Organizers_007 table exists
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = lower(?)");
-        $stmt->execute(['Organizers_007']);
-        $tableExists = $stmt->fetchColumn() > 0;
-        
-        if ($tableExists) {
-            echo "<div class='alert alert-success'>✓ Organizers_007 table exists</div>";
-            
-            $stmt = $pdo->query("SELECT COUNT(*) FROM Organizers_007");
-            $count = $stmt->fetchColumn();
-            echo "<div class='alert alert-info'>Organizers count: <strong>$count</strong></div>";
-            
-            if ($count > 0) {
-                $stmt = $pdo->query("SELECT organizer_id, username, email, full_name FROM Organizers_007");
-                $organizers = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                echo "<div class='alert alert-info'><strong>Organizers in database:</strong><br><pre>";
-                foreach ($organizers as $org) {
-                    echo "ID: {$org['organizer_id']}, Username: {$org['username']}, Email: {$org['email']}, Name: {$org['full_name']}\n";
-                }
-                echo "</pre></div>";
-            } else {
-                echo "<div class='alert alert-warning'><strong>⚠ Organizers_007 table is empty!</strong><br>";
-                echo "Create an organizer account before trying to log in.</div>";
-            }
-        } else {
-            echo "<div class='alert alert-danger'><strong>✗ Organizers_007 table does NOT exist!</strong><br>";
-            echo "Run database_setup_postgresql.sql in your PostgreSQL database.</div>";
-        }
-        
-        // Check other tables
-        $tables = ['Events_007', 'Attendees_007', 'Venues_007', 'Tickets_007'];
-        echo "<div class='alert alert-info'><strong>Table Status:</strong><br>";
-        foreach ($tables as $table) {
-            $stmt = $pdo->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = lower(?)");
-            $stmt->execute([$table]);
-            $exists = $stmt->fetchColumn() > 0;
-            echo ($exists ? "✓" : "✗") . " $table " . ($exists ? "exists" : "MISSING") . "<br>";
-        }
-        echo "</div>";
-        
-    } catch (Exception $e) {
-        echo "<div class='alert alert-danger'><strong>✗ Database Error:</strong> " . $e->getMessage() . "<br>";
-        echo "<br><strong>Troubleshooting:</strong><br>";
-        echo "1. Confirm the PostgreSQL server is running<br>";
-        echo "2. Check DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD<br>";
-        echo "3. Run database_setup_postgresql.sql in the configured database<br>";
-        echo "4. Ensure PHP PDO_PGSQL is enabled</div>";
-    }
-}
 
 // Redirect if already logged in
 if (isLoggedIn()) {
@@ -99,6 +31,7 @@ if (isLoggedIn()) {
 
 $error = '';
 $identifier = ''; // Can be username or email
+$organizerAccountBlocked = false;
 
 // Process login form
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -116,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter your username or email.';
     } elseif (empty($password)) {
         $error = 'Please enter your password.';
-    } elseif (isLoginRateLimited()) {
+    } elseif (isLoginRateLimited($identifier)) {
         http_response_code(429);
         $error = 'Too many unsuccessful attempts. Wait 15 minutes and try again.';
     } else {
@@ -133,12 +66,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 && $adminPassword !== false && $adminPassword !== ''
                 && hash_equals($adminUsername, $identifier)
                 && hash_equals($adminPassword, $password)) {
-                $user = [
-                    'id' => 1,
-                    'name' => 'System Administrator',
-                    'email' => ''
-                ];
-                $userType = 'admin';
+                $adminTotpSecret = getenv('APP_ADMIN_TOTP_SECRET') ?: '';
+                if ($adminTotpSecret !== '' && verifyTotpCode($adminTotpSecret, $_POST['totp_code'] ?? '')) {
+                    $user = ['id' => 1, 'name' => 'System Administrator', 'email' => ''];
+                    $userType = 'admin';
+                } else {
+                    $organizerAccountBlocked = true;
+                    $error = $adminTotpSecret === ''
+                        ? 'Administrator sign-in is not configured. Contact the system operator.'
+                        : 'Invalid username, password, or authenticator code.';
+                }
             }
             
             // 2. Check Organizer credentials (username or email)
@@ -150,12 +87,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([':identifier' => $identifier, ':identifier2' => strtolower($identifier)]);
                 $organizer = $stmt->fetch();
                 
-                // Debug: Check if query returned results
-                if ($debugMode) {
-                    error_log("Organizer query executed. Found: " . ($organizer ? 'Yes' : 'No'));
-                    echo "<div class='alert alert-info'><strong>Debug:</strong> Organizer found: " . ($organizer ? 'Yes' : 'No') . "</div>";
-                }
-                
                 if ($organizer) {
                     $passwordValid = password_verify($password, $organizer['password']);
                     
@@ -163,11 +94,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         // Check approval status
                         $approvalStatus = $organizer['approval_status'] ?? 'approved';
                         if ($approvalStatus === 'pending') {
-                            $error = 'Your account is pending approval. Please wait for an administrator to approve your account.';
+                            $user = [
+                                'id' => $organizer['organizer_id'],
+                                'name' => $organizer['full_name'],
+                                'email' => $organizer['email']
+                            ];
+                            $userType = 'organizer';
                         } elseif ($approvalStatus === 'rejected') {
                             $error = 'Your account application has been rejected. Please contact support.';
+                            $organizerAccountBlocked = true;
                         } elseif ($approvalStatus === 'banned') {
                             $error = 'Your account has been banned. Please contact support for assistance.';
+                            $organizerAccountBlocked = true;
                         } else {
                             $user = [
                                 'id' => $organizer['organizer_id'],
@@ -180,16 +118,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } else {
                         error_log("Password verification failed for organizer: " . $organizer['username']);
                     }
-                } else {
-                    if ($debugMode) {
-                        error_log("No organizer found with identifier: " . $identifier);
-                        echo "<div class='alert alert-warning'><strong>Debug:</strong> No organizer found with identifier: " . htmlspecialchars($identifier) . "</div>";
-                    }
                 }
             }
             
             // 3. Check Attendee credentials (email)
-            if ($user === null) {
+            if ($user === null && !$organizerAccountBlocked) {
                 $sql = "SELECT attendee_id, email, password, full_name, loyalty_points 
                         FROM Attendees_007 
                         WHERE LOWER(email) = :email";
@@ -214,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             // Set session based on detected user type
             if ($user !== null && $userType !== null) {
-                clearLoginFailures();
+                clearLoginFailures($identifier);
                 session_regenerate_id(true);
                 $_SESSION['user_id'] = $user['id'];
                 $_SESSION['user_role'] = $userType;
@@ -234,6 +167,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ];
                 $auditTable = $auditTableMap[$userType] ?? 'System';
                 logAuditAction($user['id'], $userType, 'LOGIN', $auditTable, $user['id']);
+
+                if ($userType === 'organizer' && ($approvalStatus ?? '') === 'pending') {
+                    setFlashMessage('warning', 'Your application is being reviewed. You can complete your profile and prepare draft events while you wait for approval.');
+                }
                 
                 // Redirect based on user type
                 switch ($userType) {
@@ -248,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         break;
                 }
             } else {
-                recordLoginFailure();
+                recordLoginFailure($identifier);
                 $error = 'Invalid username/email or password. Please try again.';
             }
             
@@ -292,6 +229,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="alert alert-danger alert-dismissible fade show" role="alert">
                             <i class="fas fa-exclamation-triangle me-2"></i><?php echo htmlspecialchars($error); ?>
                             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="totp-code">Authenticator code <span class="text-muted">(administrators only)</span></label>
+                            <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" id="totp-code" name="totp_code">
                         </div>
                     <?php endif; ?>
                     
@@ -347,19 +289,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
     
-    <script src="<?php echo getAssetUrl('js/script.js'); ?>"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const togglePassword = document.getElementById('togglePassword');
-            const password = document.getElementById('password');
-            
-            togglePassword.addEventListener('click', function() {
-                const type = password.getAttribute('type') === 'password' ? 'text' : 'password';
-                password.setAttribute('type', type);
-                this.textContent = type === 'password' ? 'Show' : 'Hide';
-                this.setAttribute('aria-label', type === 'password' ? 'Show password' : 'Hide password');
-            });
-        });
-    </script>
+    <script src="<?php echo getAssetUrl('js/script.js'); ?>" defer></script>
 </body>
 </html>

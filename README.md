@@ -1,6 +1,6 @@
 # EventMS
 
-EventMS is a PHP and PostgreSQL event discovery, ticket reservation, and organizer management application. It uses server-rendered pages, hosted Paystack checkout in test mode, and Resend for asynchronous booking-confirmation email.
+EventMS is a PHP and PostgreSQL event discovery, ticket reservation, and organizer management application. It uses server-rendered pages, hosted Paystack checkout in test mode, and Resend for asynchronous booking-confirmation email. Organizers can apply for an account, prepare drafts while an administrator reviews the application, and publish or configure payments after approval.
 
 ## Documentation
 

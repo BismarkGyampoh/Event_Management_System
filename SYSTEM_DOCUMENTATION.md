@@ -80,7 +80,7 @@ Administrator pages:
 | Route | Purpose |
 |---|---|
 | `admin/dashboard.php` | Platform overview |
-| `admin/manage_users.php` | Create approved organizers; approve, reject, ban, or delete organizer accounts; view paginated organizer and attendee lists |
+| `admin/manage_users.php` | Create approved organizers; review self-service organizer applications; approve, reject, ban, or delete organizer accounts; view paginated organizer and attendee lists |
 | `admin/audit_logs.php` | Browse audit activity and inspect a selected record |
 | `admin/export_logs.php` | Export audit records |
 | `admin/reports.php` | Reporting and charts |
@@ -91,11 +91,11 @@ Administrator pages:
 | `admin/profile.php` | Administrator profile/settings view |
 | `admin/logout.php` | End the administrator session |
 
-The create-organizer action sets the account to approved and stores a password hash. The organizer then signs in through `login.php` using the username or email and password supplied by the administrator. Use a temporary password handoff process outside the application and require an operational password-change procedure; do not send credentials in audit notes or this documentation.
+Administrators can still create approved organizer accounts. Prospective organizers can also apply at `organizer/apply.php`; applications are stored with `approval_status = 'pending'` and an audit record. Pending applicants may sign in, edit their profile, and create or edit drafts. Publishing, booking management, ticket-type management, check-in, transaction reporting, and settlement account access require live database approval. Rejected and banned organizers cannot use the organizer workspace. Approval/rejection queues are loaded independently from paginated account lists.
 
 ### Organizer
 
-Organizer-only routes call `requireRole(['organizer'])`.
+Organizer routes check the live approval state through `requireOrganizerApproval()`. The draft workspace explicitly allows pending applicants; financial and attendee-management tools require approval.
 
 | Route | Purpose |
 |---|---|
@@ -111,7 +111,7 @@ Organizer-only routes call `requireRole(['organizer'])`.
 | `organizer/profile.php` | Edit organizer profile and password |
 | `organizer/logout.php` | End the organizer session |
 
-There is no public organizer self-registration route in the current UI. An administrator creates an organizer account.
+Organizer self-application is available at `organizer/apply.php`. An applicant must use an email address not already registered to an attendee or organizer because the current account model stores the roles in separate tables and the registration flow enforces a single email identity across them. Applicants without an existing session are signed in after applying; attendee sessions remain active and receive instructions to sign into the new organizer account.
 
 ### Attendee
 
@@ -119,6 +119,7 @@ Attendee-only routes call `requireRole(['attendee'])` or require a signed-in use
 
 | Route | Purpose |
 |---|---|
+| `organizer/apply.php` | Public organizer application; creates a pending account and gives the applicant access to the draft workspace |
 | `register.php` | Create an attendee account |
 | `attendee/dashboard.php` | Attendee overview |
 | `attendee/browse_events.php` | Authenticated event browsing |

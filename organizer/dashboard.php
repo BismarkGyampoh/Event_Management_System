@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-requireRole(['organizer']);
+$approvalStatus = requireOrganizerApproval(true);
 
 $pageTitle = 'Organizer Dashboard - Event Management System';
 $organizerId = getCurrentUserId();
@@ -80,6 +80,7 @@ try {
                                 <i class="fas fa-plus-circle me-2"></i>Create Event
                             </a>
                         </li>
+                        <?php if ($approvalStatus === 'approved'): ?>
                         <li class="nav-item">
                             <a class="nav-link" href="view_booking.php">
                                 <i class="fas fa-ticket-alt me-2"></i>Bookings
@@ -87,6 +88,7 @@ try {
                         </li>
                         <li class="nav-item"><a class="nav-link" href="payment_account.php"><i class="fas fa-university me-2"></i>Settlement account</a></li>
                         <li class="nav-item"><a class="nav-link" href="transactions.php"><i class="fas fa-receipt me-2"></i>Transactions</a></li>
+                        <?php endif; ?>
                         <li class="nav-item">
                             <a class="nav-link" href="profile.php">
                                 <i class="fas fa-user me-2"></i>Profile
@@ -111,9 +113,13 @@ try {
                         <i class="fas fa-plus me-1"></i>Create Event
                     </a>
                 </header>
+
+                <?php if ($approvalStatus === 'pending'): ?>
+                    <div class="alert alert-warning" role="status"><strong>Application under review.</strong> You can prepare event drafts and update your profile. Publishing, bookings, and settlement tools unlock after admin approval.</div>
+                <?php endif; ?>
                 
                 <!-- Statistics Cards -->
-                <div class="row g-4 mb-4 dashboard-stat-grid">
+                <?php if ($approvalStatus === 'approved'): ?><div class="row g-4 mb-4 dashboard-stat-grid">
                     <div class="col-md-3">
                         <div class="card text-center border-0 shadow-sm h-100">
                             <div class="card-body">
@@ -150,9 +156,9 @@ try {
                             </div>
                         </div>
                     </div>
-                </div>
+                </div><?php endif; ?>
 
-                <?php if ($marketStats): ?>
+                <?php if ($approvalStatus === 'approved' && $marketStats): ?>
                 <section class="card border-0 shadow-sm mb-4 dashboard-panel"><div class="card-body"><div class="d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">Online payment overview</h2><a href="payment_account.php" class="btn btn-sm btn-outline-primary">Settlement account</a></div><div class="row g-3 mt-2"><div class="col-sm-6 col-lg"><small class="text-muted">Gross ticket sales</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['gross_minor']) / 100, 2); ?></div></div><div class="col-sm-6 col-lg"><small class="text-muted">Platform commission</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['commission_minor']) / 100, 2); ?></div></div><div class="col-sm-6 col-lg"><small class="text-muted">Gateway fees</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['fees_minor']) / 100, 2); ?></div></div><div class="col-sm-6 col-lg"><small class="text-muted">Organizer allocation</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['net_minor']) / 100, 2); ?></div></div></div><p class="small text-muted mt-3 mb-0">Organizer allocation is calculated from verified payments. It does not confirm that a settlement has reached your bank.</p></div></section>
                 <?php endif; ?>
                 
@@ -182,7 +188,7 @@ try {
                                             <th>Venue</th>
                                             <th>Status</th>
                                             <th>Tickets</th>
-                                            <th>Revenue</th>
+                                                <?php if ($approvalStatus === 'approved'): ?><th>Revenue</th><?php endif; ?>
                                             <th>Actions</th>
                                         </tr>
                                     </thead>
@@ -204,17 +210,17 @@ try {
                                                         <?php echo $event['tickets_sold']; ?>/<?php echo $event['max_capacity']; ?>
                                                     </span>
                                                 </td>
-                                                <td class="fw-bold text-success"><?php echo formatCurrency($event['revenue']); ?></td>
+                                                <?php if ($approvalStatus === 'approved'): ?><td class="fw-bold text-success"><?php echo formatCurrency($event['revenue']); ?></td><?php endif; ?>
                                                 <td>
                                                     <div class="btn-group btn-group-sm">
                                                         <a href="edit_event.php?id=<?php echo $event['event_id']; ?>" 
                                                            class="btn btn-outline-primary">
                                                             <i class="fas fa-edit"></i>
                                                         </a>
-                                                        <a href="view_booking.php?event_id=<?php echo $event['event_id']; ?>" 
+                                                        <?php if ($approvalStatus === 'approved'): ?><a href="view_booking.php?event_id=<?php echo $event['event_id']; ?>" 
                                                            class="btn btn-outline-info">
                                                             <i class="fas fa-ticket-alt"></i>
-                                                        </a>
+                                                        </a><?php endif; ?>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -228,7 +234,7 @@ try {
                 
                 <!-- Quick Actions -->
                 <div class="row mt-4">
-                    <div class="col-lg-4">
+                    <?php if ($approvalStatus === 'approved'): ?><div class="col-lg-4">
                         <div class="card border-0 shadow-sm dashboard-panel">
                             <div class="card-body text-center">
                                 <i class="fas fa-plus-circle fa-3x text-primary mb-3"></i>
@@ -258,6 +264,7 @@ try {
                             </div>
                         </div>
                     </div>
+                    <?php endif; ?>
                 </div>
             </main>
         </div>

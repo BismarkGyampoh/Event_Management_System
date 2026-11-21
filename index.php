@@ -16,7 +16,7 @@ try {
             FROM Events_007 e
             INNER JOIN Organizers_007 o ON e.organizer_id = o.organizer_id
             INNER JOIN Venues_007 v ON e.venue_id = v.venue_id
-            WHERE e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP
+            WHERE e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP AND o.approval_status = 'approved'
             ORDER BY e.event_date ASC
             LIMIT 3";
     $upcomingEvents = fetchAll($sql);
@@ -52,7 +52,7 @@ try {
                             Browse events <i class="fas fa-arrow-right ms-2"></i>
                         </a>
                         <?php if (!isLoggedIn()): ?>
-                            <a href="<?php echo getBaseUrl() . (isLoggedIn() && hasRole('organizer') ? 'organizer/dashboard.php' : 'login.php'); ?>" class="btn btn-outline-dark btn-lg">
+                            <a href="<?php echo getBaseUrl() . (isLoggedIn() && hasRole('organizer') ? 'organizer/dashboard.php' : 'organizer/apply.php'); ?>" class="btn btn-outline-dark btn-lg">
                                 Host an event
                             </a>
                         <?php endif; ?>
@@ -211,7 +211,7 @@ try {
                     <p>Sign in to create events, manage bookings and keep track of your attendees.</p>
                 </div>
                 <div class="col-lg-4 text-lg-end">
-                    <a href="<?php echo getBaseUrl() . (isLoggedIn() && hasRole('organizer') ? 'organizer/dashboard.php' : 'login.php'); ?>" class="btn btn-light btn-lg">
+                    <a href="<?php echo getBaseUrl() . (isLoggedIn() && hasRole('organizer') ? 'organizer/dashboard.php' : 'organizer/apply.php'); ?>" class="btn btn-light btn-lg">
                         Host an event <i class="fas fa-arrow-right ms-2"></i>
                     </a>
                 </div>

@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-requireRole(['organizer']);
+requireOrganizerApproval();
 
 $pageTitle = 'View Bookings - Organizer Dashboard';
 $organizerId = getCurrentUserId();
@@ -232,7 +232,7 @@ $totalPages = ceil($totalBookings / $perPage);
                         <form method="GET" class="row g-3 align-items-end">
                             <div class="col-md-4">
                                 <label class="form-label">Filter by Event</label>
-                                <select class="form-select" name="event_id" onchange="this.form.submit()">
+                                <select class="form-select" name="event_id" data-submit-on-change>
                                     <option value="">All Events</option>
                                     <?php foreach ($myEvents as $ev): ?>
                                         <option value="<?php echo $ev['event_id']; ?>" 
@@ -310,7 +310,7 @@ $totalPages = ceil($totalBookings / $perPage);
                                                 <td><?php echo formatDate($booking['booking_date']); ?></td>
                                                 <td class="text-nowrap">
                                                     <?php if ($booking['payment_status'] === 'pending' && $booking['ticket_status'] === 'booked'): ?>
-                                                        <form method="POST" class="d-inline" onsubmit="return confirm('Confirm that you received this cash payment?');">
+                                                        <form method="POST" class="d-inline" data-confirm="Confirm that you received this cash payment?">
                                                             <?php echo csrfTokenField(); ?>
                                                             <input type="hidden" name="action" value="confirm_cash_payment">
                                                             <input type="hidden" name="ticket_id" value="<?php echo (int)$booking['ticket_id']; ?>">
@@ -318,7 +318,7 @@ $totalPages = ceil($totalBookings / $perPage);
                                                             <button type="submit" class="btn btn-sm btn-outline-success">Confirm cash received</button>
                                                         </form>
                                                     <?php elseif ($booking['payment_status'] === 'refund_pending' && $booking['payment_method'] === 'cash'): ?>
-                                                        <form method="POST" class="d-inline" onsubmit="return confirm('Confirm that you have refunded the cash payment?');">
+                                                        <form method="POST" class="d-inline" data-confirm="Confirm that you have refunded the cash payment?">
                                                             <?php echo csrfTokenField(); ?>
                                                             <input type="hidden" name="action" value="confirm_cash_refund">
                                                             <input type="hidden" name="ticket_id" value="<?php echo (int)$booking['ticket_id']; ?>">

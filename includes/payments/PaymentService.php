@@ -29,7 +29,7 @@ final class PaymentService
         $this->db->beginTransaction();
         try {
             // Locking the event serializes inventory reservations across ticket types and prevents overselling.
-            $eventStmt = $this->db->prepare("SELECT event_id, organizer_id, event_name, event_date, event_status, max_capacity FROM Events_007 WHERE event_id = ? FOR UPDATE");
+            $eventStmt = $this->db->prepare("SELECT e.event_id, e.organizer_id, e.event_name, e.event_date, e.event_status, e.max_capacity FROM Events_007 e JOIN Organizers_007 o ON o.organizer_id = e.organizer_id WHERE e.event_id = ? AND o.approval_status = 'approved' FOR UPDATE OF e");
             $eventStmt->execute([$eventId]);
             $event = $eventStmt->fetch();
             if (!$event || $event['event_status'] !== 'published' || strtotime($event['event_date']) <= time()) {
@@ -128,10 +128,11 @@ final class PaymentService
         if (!preg_match('/\Aevt_[a-f0-9]{36}\z/', $reference)) throw new InvalidArgumentException('Invalid payment reference.');
         $verified = $this->gateway->verify($reference);
         $stmt = $this->db->prepare("SELECT p.*, b.booking_id, b.booking_reference, b.attendee_id, b.event_id, b.organizer_id, b.status AS booking_status,
-            b.gross_minor, b.commission_minor, b.expires_at, a.email, opa.subaccount_code
+            b.gross_minor, b.commission_minor, b.expires_at, a.email, opa.subaccount_code, o.approval_status
             FROM MarketplacePayments_007 p JOIN BookingOrders_007 b ON b.booking_id = p.booking_id
             JOIN Attendees_007 a ON a.attendee_id = b.attendee_id
             JOIN OrganizerPaymentAccounts_007 opa ON opa.organizer_id = b.organizer_id
+            JOIN Organizers_007 o ON o.organizer_id = b.organizer_id
             WHERE p.transaction_reference = ?");
         $stmt->execute([$reference]);
         $row = $stmt->fetch();
@@ -157,6 +158,9 @@ final class PaymentService
 
         $this->db->beginTransaction();
         try {
+            $approvalLock = $this->db->prepare('SELECT approval_status FROM Organizers_007 WHERE organizer_id = ? FOR UPDATE');
+            $approvalLock->execute([$row['organizer_id']]);
+            $liveApprovalStatus = $approvalLock->fetchColumn();
             $lock = $this->db->prepare('SELECT * FROM BookingOrders_007 WHERE booking_id = ? FOR UPDATE');
             $lock->execute([$row['booking_id']]);
             $booking = $lock->fetch();
@@ -170,7 +174,7 @@ final class PaymentService
             }
             $providerId = (string)($verified['id'] ?? '');
             if ($providerId === '') throw new RuntimeException('Payment provider returned no transaction identifier.');
-            if ($booking['status'] !== 'pending' || strtotime($booking['expires_at']) <= time()) {
+            if ($booking['status'] !== 'pending' || strtotime($booking['expires_at']) <= time() || $liveApprovalStatus !== 'approved') {
                 $p = $this->db->prepare("UPDATE MarketplacePayments_007 SET status = 'success', provider_transaction_id = ?, provider_fee_minor = ?, provider_status = 'success', verified_at = CURRENT_TIMESTAMP WHERE marketplace_payment_id = ?");
                 $p->execute([$providerId, $fee, $payment['marketplace_payment_id']]);
                 $b = $this->db->prepare("UPDATE BookingOrders_007 SET status = 'refund_pending', gateway_fee_minor = ?, organizer_net_minor = GREATEST(0, gross_minor - commission_minor - ?), updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");

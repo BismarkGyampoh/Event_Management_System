@@ -92,7 +92,7 @@ if (isset($_GET['download'])) {
             </div>
         </div>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-        <script>new QRCode(document.getElementById("ticketQr"), {text: ' . $ticketNumberJson . ', width: 200, height: 200});</script>
+        <script nonce="' . htmlspecialchars(APP_CSP_NONCE, ENT_QUOTES, 'UTF-8') . '">new QRCode(document.getElementById("ticketQr"), {text: ' . $ticketNumberJson . ', width: 200, height: 200});</script>
     </body>
     </html>';
     exit;
@@ -226,7 +226,7 @@ $ticketNumberJson = json_encode($ticket['ticket_number'], JSON_HEX_TAG | JSON_HE
                                 <a href="?ticket_id=<?php echo $ticketId; ?>&download=1" class="btn btn-primary btn-lg">
                                     <i class="fas fa-download me-2"></i>Download Ticket
                                 </a>
-                                <button onclick="window.print()" class="btn btn-outline-secondary btn-lg">
+                                <button data-print class="btn btn-outline-secondary btn-lg">
                                     <i class="fas fa-print me-2"></i>Print
                                 </button>
                             </div>
@@ -259,7 +259,7 @@ $ticketNumberJson = json_encode($ticket['ticket_number'], JSON_HEX_TAG | JSON_HE
     
     <?php include __DIR__ . '/../includes/footer.php'; ?>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script>
+    <script nonce="<?php echo htmlspecialchars(APP_CSP_NONCE, ENT_QUOTES, 'UTF-8'); ?>">
         const qr = document.getElementById('ticketQr');
         if (qr) new QRCode(qr, {text: qr.dataset.ticket, width: 220, height: 220});
     </script>

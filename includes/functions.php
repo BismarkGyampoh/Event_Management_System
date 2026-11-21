@@ -9,22 +9,28 @@
  * @return string
  */
 function getBaseUrl() {
-    $renderPublicScheme = getenv('RENDER') === 'true'
-        ? strtolower((string)parse_url(getenv('RENDER_EXTERNAL_URL') ?: '', PHP_URL_SCHEME))
-        : '';
-    $trustForwardedHeaders = getenv('APP_TRUST_PROXY') === '1' || $renderPublicScheme === 'https';
-    $forwardedProtocol = $trustForwardedHeaders
-        ? strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')[0]))
-        : '';
-    $isHttps = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
-        || $forwardedProtocol === 'https'
-        || $renderPublicScheme === 'https';
-    $protocol = $isHttps ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    if (!preg_match('/\A(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[a-f0-9:]+\])(?::[0-9]{1,5})?\z/i', $host)) {
-        $host = 'localhost';
+    $canonicalUrl = getenv('APP_CANONICAL_URL') ?: (getenv('RENDER_EXTERNAL_URL') ?: '');
+    $canonical = $canonicalUrl !== '' ? parse_url($canonicalUrl) : false;
+    $canonicalHost = is_array($canonical) ? ($canonical['host'] ?? '') : '';
+    $canonicalScheme = is_array($canonical) ? strtolower((string)($canonical['scheme'] ?? '')) : '';
+    $validCanonical = is_string($canonicalHost)
+        && preg_match('/\A[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z/i', $canonicalHost)
+        && in_array($canonicalScheme, ['http', 'https'], true);
+
+    if ($validCanonical) {
+        $protocol = $canonicalScheme;
+        $host = $canonicalHost . (isset($canonical['port']) ? ':' . (int)$canonical['port'] : '');
+    } else {
+        $requestHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+        $isLocalHost = preg_match('/\A(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?\z/i', $requestHost) === 1;
+        $host = $isLocalHost ? $requestHost : 'localhost';
+        $forwardedProtocol = getenv('APP_TRUST_PROXY') === '1'
+            ? strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')[0]))
+            : '';
+        $protocol = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
+            || $forwardedProtocol === 'https' ? 'https' : 'http';
     }
-    $basePath = getenv('APP_BASE_PATH');
+    $basePath = is_array($canonical) ? ($canonical['path'] ?? '') : getenv('APP_BASE_PATH');
 
     if ($basePath === false) {
         $documentRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
@@ -40,6 +46,43 @@ function getBaseUrl() {
 
     $basePath = '/' . trim(str_replace('\\', '/', $basePath), '/');
     return $protocol . '://' . $host . ($basePath === '/' ? '' : $basePath) . '/';
+}
+
+/** Verify a six-digit RFC 6238 TOTP using a Base32 secret. */
+function verifyTotpCode($secret, $code, $timestamp = null) {
+    $secret = strtoupper(preg_replace('/[\s=-]/', '', (string)$secret));
+    if (strlen($secret) < 16 || !preg_match('/\A[A-Z2-7]+\z/', $secret)
+        || !preg_match('/\A\d{6}\z/', (string)$code)) return false;
+
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $buffer = 0;
+    $bits = 0;
+    $key = '';
+    foreach (str_split($secret) as $character) {
+        $buffer = ($buffer << 5) | strpos($alphabet, $character);
+        $bits += 5;
+        if ($bits >= 8) {
+            $bits -= 8;
+            $key .= chr(($buffer >> $bits) & 0xff);
+            $buffer &= $bits > 0 ? (1 << $bits) - 1 : 0;
+        }
+    }
+    if ($key === '') return false;
+
+    $counter = (int)floor(($timestamp ?? time()) / 30);
+    for ($window = -1; $window <= 1; $window++) {
+        $step = $counter + $window;
+        if ($step < 0) continue;
+        $message = pack('N2', ($step >> 32) & 0xffffffff, $step & 0xffffffff);
+        $hash = hash_hmac('sha1', $message, $key, true);
+        $offset = ord($hash[19]) & 0x0f;
+        $number = ((ord($hash[$offset]) & 0x7f) << 24)
+            | ((ord($hash[$offset + 1]) & 0xff) << 16)
+            | ((ord($hash[$offset + 2]) & 0xff) << 8)
+            | (ord($hash[$offset + 3]) & 0xff);
+        if (hash_equals(sprintf('%06d', $number % 1000000), (string)$code)) return true;
+    }
+    return false;
 }
 
 /**
@@ -226,6 +269,42 @@ function requireRole($roles) {
                 redirect(getBaseUrl() . 'login.php');
         }
     }
+}
+
+/** Return the current organizer's approval state from PostgreSQL, not the session. */
+function getOrganizerApprovalStatus($organizerId = null) {
+    if ($organizerId === null) {
+        if (!hasRole('organizer')) return null;
+        $organizerId = (int)getCurrentUserId();
+    }
+    $row = fetchOne('SELECT approval_status FROM Organizers_007 WHERE organizer_id = ?', [(int)$organizerId]);
+    return $row ? (string)($row['approval_status'] ?? 'approved') : null;
+}
+
+/**
+ * Gate organizer tools against the live approval state.
+ * Pending applicants may use the draft workspace only when explicitly allowed.
+ */
+function requireOrganizerApproval($allowPendingDraftWorkspace = false) {
+    requireRole(['organizer']);
+    $status = getOrganizerApprovalStatus();
+    if ($status === 'approved') return $status;
+    if ($status === 'pending' && $allowPendingDraftWorkspace) return $status;
+
+    if ($status === 'pending') {
+        setFlashMessage('warning', 'Your organizer application is still under review. You can work on drafts while you wait.');
+        redirect(getBaseUrl() . 'organizer/dashboard.php');
+    }
+
+    $message = $status === 'rejected'
+        ? 'Your organizer application was not approved. Contact EventMS support if you need help.'
+        : ($status === 'banned'
+            ? 'Your organizer account is not active. Contact EventMS support if you need help.'
+            : 'We could not confirm your organizer account status. Please sign in again later.');
+    $_SESSION = [];
+    session_regenerate_id(true);
+    setFlashMessage('danger', $message);
+    redirect(getBaseUrl() . 'login.php');
 }
 
 /**
@@ -606,24 +685,30 @@ function validateCsrfToken() {
     return verifyNonce($_POST['csrf_token']);
 }
 
-function getLoginRateLimitKey() {
-    return hash('sha256', $_SERVER['REMOTE_ADDR'] ?? 'unknown');
+function getLoginRateLimitKeys($identifier = '') {
+    $keys = [hash('sha256', 'ip:' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'))];
+    $identifier = strtolower(trim((string)$identifier));
+    if ($identifier !== '') $keys[] = hash('sha256', 'account:' . $identifier);
+    return array_values(array_unique($keys));
 }
 
-function isLoginRateLimited() {
+function isLoginRateLimited($identifier = '') {
     try {
-        $attempt = fetchOne(
-            'SELECT CASE WHEN locked_until > CURRENT_TIMESTAMP THEN 1 ELSE 0 END AS is_locked FROM LoginAttempts_007 WHERE ip_hash = :ip_hash',
-            [':ip_hash' => getLoginRateLimitKey()]
-        );
-        return $attempt && (int)$attempt['is_locked'] === 1;
+        foreach (getLoginRateLimitKeys($identifier) as $key) {
+            $attempt = fetchOne(
+                'SELECT CASE WHEN locked_until > CURRENT_TIMESTAMP THEN 1 ELSE 0 END AS is_locked FROM LoginAttempts_007 WHERE ip_hash = :ip_hash',
+                [':ip_hash' => $key]
+            );
+            if ($attempt && (int)$attempt['is_locked'] === 1) return true;
+        }
+        return false;
     } catch (Throwable $e) {
         error_log('Login rate limit storage is unavailable.');
         return true;
     }
 }
 
-function recordLoginFailure() {
+function recordLoginFailure($identifier = '') {
     $sql = "INSERT INTO LoginAttempts_007 (ip_hash, attempts, window_started, locked_until)
             VALUES (:ip_hash, 1, CURRENT_TIMESTAMP, NULL)
             ON CONFLICT (ip_hash) DO UPDATE SET
@@ -636,15 +721,19 @@ function recordLoginFailure() {
                     WHEN LoginAttempts_007.attempts + 1 >= 10 THEN CURRENT_TIMESTAMP + INTERVAL '15 minutes'
                     ELSE LoginAttempts_007.locked_until END";
     try {
-        executeQuery($sql, [':ip_hash' => getLoginRateLimitKey()]);
+        foreach (getLoginRateLimitKeys($identifier) as $key) {
+            executeQuery($sql, [':ip_hash' => $key]);
+        }
     } catch (Throwable $e) {
         error_log('Could not record a login failure.');
     }
 }
 
-function clearLoginFailures() {
+function clearLoginFailures($identifier = '') {
     try {
-        executeQuery('DELETE FROM LoginAttempts_007 WHERE ip_hash = :ip_hash', [':ip_hash' => getLoginRateLimitKey()]);
+        foreach (getLoginRateLimitKeys($identifier) as $key) {
+            executeQuery('DELETE FROM LoginAttempts_007 WHERE ip_hash = :ip_hash', [':ip_hash' => $key]);
+        }
     } catch (Throwable $e) {
         error_log('Could not clear login failures.');
     }

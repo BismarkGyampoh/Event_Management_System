@@ -207,7 +207,7 @@ $totalPages = ceil($totalBookings / $perPage);
                                                         <i class="fas fa-qrcode"></i> View Ticket
                                                     </a>
                                                     <?php if ($booking['event_status'] !== 'cancelled' && $booking['ticket_status'] !== 'cancelled' && strtotime($booking['event_date']) > time()): ?>
-                                                        <form method="POST" class="d-inline" onsubmit="return confirm('Cancel this booking? If you already paid in cash, contact the organizer about the refund.');">
+                                                        <form method="POST" class="d-inline" data-confirm="Cancel this booking? If you already paid in cash, contact the organizer about the refund.">
                                                             <?php echo csrfTokenField(); ?>
                                                             <input type="hidden" name="action" value="cancel">
                                                             <input type="hidden" name="ticket_id" value="<?php echo $booking['ticket_id']; ?>">
@@ -220,7 +220,7 @@ $totalPages = ceil($totalBookings / $perPage);
                                                         <form method="post" action="request_refund.php" class="mt-1">
                                                             <?php echo csrfTokenField(); ?><input type="hidden" name="booking_id" value="<?php echo (int)$booking['marketplace_booking_id']; ?>">
                                                             <input type="hidden" name="reason" value="Attendee requested a refund">
-                                                            <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Submit this booking for administrator refund review?')">Request refund</button>
+                                                            <button class="btn btn-sm btn-outline-danger" data-confirm-click="Submit this booking for administrator refund review?">Request refund</button>
                                                         </form>
                                                     <?php endif; ?>
                                                 </td>

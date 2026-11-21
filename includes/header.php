@@ -18,10 +18,12 @@ $currentPage = basename($_SERVER['PHP_SELF'] ?? '', '.php');
       <?php if ($isLoggedIn):
         $dashboard = $userRole === 'admin' ? 'admin/dashboard.php' : ($userRole === 'organizer' ? 'organizer/dashboard.php' : 'attendee/dashboard.php');
         $profile = $userRole === 'admin' ? 'admin/profile.php' : ($userRole === 'organizer' ? 'organizer/profile.php' : 'attendee/profile.php'); ?>
+        <?php if ($userRole === 'attendee'): ?><a href="<?php echo getBaseUrl(); ?>organizer/apply.php">Host an event</a><?php endif; ?>
         <button class="nav-user" type="button" aria-expanded="false" aria-controls="account-menu"><?php echo htmlspecialchars($userName); ?><span class="nav-user__role"><?php echo htmlspecialchars(ucfirst($userRole)); ?></span></button>
         <div class="account-menu" id="account-menu" hidden><a href="<?php echo getBaseUrl() . $dashboard; ?>">Dashboard</a><a href="<?php echo getBaseUrl() . $profile; ?>">My profile</a><a href="<?php echo getBaseUrl(); ?>logout.php">Sign out</a></div>
       <?php else: ?>
         <a class="nav-login" href="<?php echo getBaseUrl(); ?>login.php">Log in</a>
+        <a href="<?php echo getBaseUrl(); ?>organizer/apply.php">Host an event</a>
         <a class="button button--small" href="<?php echo getBaseUrl(); ?>register.php">Create account</a>
       <?php endif; ?>
       </div>

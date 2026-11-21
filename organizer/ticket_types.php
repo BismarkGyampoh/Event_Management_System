@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/payments/Money.php';
-requireRole(['organizer']);
+requireOrganizerApproval();
 $organizerId = (int)getCurrentUserId();
 $eventId = (int)($_GET['event_id'] ?? $_POST['event_id'] ?? 0);
 $event = fetchOne('SELECT event_id, event_name, max_capacity FROM Events_007 WHERE event_id = ? AND organizer_id = ?', [$eventId, $organizerId]);

@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-requireRole(['organizer']);
+requireOrganizerApproval();
 
 $pageTitle = 'Check-In / Scan Entry - Organizer Dashboard';
 $organizerId = getCurrentUserId();
@@ -361,7 +361,7 @@ if ($selectedEventId > 0) {
                             </div>
                             <div class="card-body">
                                 <form method="GET">
-                                    <select class="form-select" name="event_id" onchange="this.form.submit()">
+                                    <select class="form-select" name="event_id" data-submit-on-change>
                                         <option value="">-- Select Event --</option>
                                         <?php foreach ($myEvents as $event): ?>
                                             <option value="<?php echo $event['event_id']; ?>" 

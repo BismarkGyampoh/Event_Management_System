@@ -34,7 +34,7 @@ try {
         FROM Events_007 e
         INNER JOIN Organizers_007 o ON e.organizer_id = o.organizer_id
         INNER JOIN Venues_007 v ON e.venue_id = v.venue_id
-        WHERE e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP
+        WHERE e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP AND o.approval_status = 'approved'
         ORDER BY e.event_date ASC
         LIMIT 3
     ");

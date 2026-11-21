@@ -57,7 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $message = 'Organizer created and approved successfully!';
                     $messageType = 'success';
                 } catch (Exception $e) {
-                    $message = 'Error creating organizer: ' . $e->getMessage();
+                    error_log('Could not create organizer: ' . $e->getMessage());
+                    $message = 'The organizer could not be created.';
                     $messageType = 'danger';
                 }
             }
@@ -66,16 +67,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             if ($organizerId > 0) {
                 try {
+                    $db = getDbConnection();
+                    $db->beginTransaction();
                     $oldData = fetchOne("SELECT * FROM Organizers_007 WHERE organizer_id = :organizer_id", [':organizer_id' => $organizerId]);
                     $sql = "UPDATE Organizers_007 SET approval_status = 'approved' WHERE organizer_id = :organizer_id";
                     $stmt = getDbConnection()->prepare($sql);
                     $stmt->execute([':organizer_id' => $organizerId]);
                     logAuditAction(getCurrentUserId(), 'admin', 'APPROVE', 'Organizers_007', $organizerId, $oldData, ['approval_status' => 'approved']);
+                    $db->commit();
                     
                     $message = 'Organizer approved successfully!';
                     $messageType = 'success';
                 } catch (Exception $e) {
-                    $message = 'Error approving organizer: ' . $e->getMessage();
+                    if (isset($db) && $db->inTransaction()) $db->rollBack();
+                    error_log('Could not approve organizer ' . $organizerId . ': ' . $e->getMessage());
+                    $message = 'The organizer could not be approved.';
                     $messageType = 'danger';
                 }
             }
@@ -84,16 +90,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             if ($organizerId > 0) {
                 try {
+                    $db = getDbConnection();
+                    $db->beginTransaction();
                     $oldData = fetchOne("SELECT * FROM Organizers_007 WHERE organizer_id = :organizer_id", [':organizer_id' => $organizerId]);
                     $sql = "UPDATE Organizers_007 SET approval_status = 'rejected' WHERE organizer_id = :organizer_id";
                     $stmt = getDbConnection()->prepare($sql);
                     $stmt->execute([':organizer_id' => $organizerId]);
+                    getDbConnection()->prepare("UPDATE Events_007 SET event_status = 'draft' WHERE organizer_id = ? AND event_status = 'published'")->execute([$organizerId]);
+                    getDbConnection()->prepare("UPDATE OrganizerPaymentAccounts_007 SET verification_status = 'suspended' WHERE organizer_id = ? AND verification_status <> 'suspended'")->execute([$organizerId]);
                     logAuditAction(getCurrentUserId(), 'admin', 'REJECT', 'Organizers_007', $organizerId, $oldData, ['approval_status' => 'rejected']);
+                    $db->commit();
                     
                     $message = 'Organizer rejected.';
                     $messageType = 'warning';
                 } catch (Exception $e) {
-                    $message = 'Error rejecting organizer: ' . $e->getMessage();
+                    if (isset($db) && $db->inTransaction()) $db->rollBack();
+                    error_log('Could not reject organizer ' . $organizerId . ': ' . $e->getMessage());
+                    $message = 'The organizer could not be rejected.';
                     $messageType = 'danger';
                 }
             }
@@ -102,15 +115,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             if ($organizerId > 0) {
                 try {
+                    $db = getDbConnection();
+                    $db->beginTransaction();
                     $oldData = fetchOne("SELECT * FROM Organizers_007 WHERE organizer_id = :organizer_id", [':organizer_id' => $organizerId]);
                     $sql = "UPDATE Organizers_007 SET approval_status = 'banned' WHERE organizer_id = :organizer_id";
                     $stmt = getDbConnection()->prepare($sql);
                     $stmt->execute([':organizer_id' => $organizerId]);
+                    getDbConnection()->prepare("UPDATE Events_007 SET event_status = 'draft' WHERE organizer_id = ? AND event_status = 'published'")->execute([$organizerId]);
+                    getDbConnection()->prepare("UPDATE OrganizerPaymentAccounts_007 SET verification_status = 'suspended' WHERE organizer_id = ? AND verification_status <> 'suspended'")->execute([$organizerId]);
                     logAuditAction(getCurrentUserId(), 'admin', 'BAN', 'Organizers_007', $organizerId, $oldData, ['approval_status' => 'banned']);
+                    $db->commit();
                     
                     $message = 'Organizer has been banned.';
                     $messageType = 'warning';
                 } catch (Exception $e) {
+                    if (isset($db) && $db->inTransaction()) $db->rollBack();
                     $message = 'Error banning organizer.';
                     $messageType = 'danger';
                 }
@@ -145,9 +164,12 @@ try {
     $organizerCount = (int)(fetchOne('SELECT COUNT(*) AS count FROM Organizers_007')['count'] ?? 0);
     $organizers = fetchAll("SELECT organizer_id, username, email, full_name, company_name, approval_status, created_at
         FROM Organizers_007 ORDER BY created_at DESC LIMIT $perPage OFFSET $offset");
+    $pendingOrganizers = fetchAll("SELECT organizer_id, username, email, full_name, company_name, approval_status, created_at
+        FROM Organizers_007 WHERE approval_status = 'pending' ORDER BY created_at ASC");
 } catch (Exception $e) {
     $organizerCount = 0;
     $organizers = [];
+    $pendingOrganizers = [];
 }
 
 try {
@@ -230,7 +252,6 @@ $totalPages = max(1, (int)ceil(max($organizerCount, $attendeeCount) / $perPage))
                 
                 <!-- Pending Organizers -->
                 <?php 
-                $pendingOrganizers = array_filter($organizers, function($o) { return ($o['approval_status'] ?? 'pending') === 'pending'; });
                 if (!empty($pendingOrganizers)): 
                 ?>
                     <div class="card border-0 shadow-sm mb-4 border-warning">
@@ -374,7 +395,7 @@ $totalPages = max(1, (int)ceil(max($organizerCount, $attendeeCount) / $perPage))
                                             <td><?php echo formatDate($org['created_at']); ?></td>
                                             <td>
                                                 <?php if ($status === 'approved'): ?>
-                                                    <form method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to BAN this organizer? They will not be able to login.');">
+                                                    <form method="POST" class="d-inline" data-confirm="Are you sure you want to BAN this organizer? They will not be able to login.">
                                                         <?php echo csrfTokenField(); ?>
                                                         <input type="hidden" name="action" value="ban_organizer">
                                                         <input type="hidden" name="organizer_id" value="<?php echo $org['organizer_id']; ?>">
@@ -392,7 +413,7 @@ $totalPages = max(1, (int)ceil(max($organizerCount, $attendeeCount) / $perPage))
                                                         </button>
                                                     </form>
                                                 <?php endif; ?>
-                                                <form method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to DELETE this organizer? This cannot be undone.');">
+                                                <form method="POST" class="d-inline" data-confirm="Are you sure you want to DELETE this organizer? This cannot be undone.">
                                                     <?php echo csrfTokenField(); ?>
                                                     <input type="hidden" name="action" value="delete_organizer">
                                                     <input type="hidden" name="organizer_id" value="<?php echo $org['organizer_id']; ?>">

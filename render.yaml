@@ -20,6 +20,8 @@ services:
         sync: false
       - key: APP_ADMIN_PASSWORD
         sync: false
+      - key: APP_ADMIN_TOTP_SECRET
+        sync: false
       - key: APP_DEBUG
         value: "0"
       - key: APP_TRUST_PROXY

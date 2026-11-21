@@ -23,7 +23,7 @@ if (strlen($city) > 100) $city = substr($city, 0, 100);
 if (!in_array($sort, ['date_asc', 'price_asc', 'price_desc'], true)) $sort = 'date_asc';
 
 // Build query
-$whereConditions = ["e.event_status = 'published'", "e.event_date > CURRENT_TIMESTAMP"];
+$whereConditions = ["e.event_status = 'published'", "e.event_date > CURRENT_TIMESTAMP", "EXISTS (SELECT 1 FROM Organizers_007 approved_org WHERE approved_org.organizer_id = e.organizer_id AND approved_org.approval_status = 'approved')"];
 $params = [];
 
 if (!empty($search)) {

@@ -75,12 +75,30 @@ document.addEventListener('DOMContentLoaded', function () {
     form.addEventListener('submit', function (event) {
       if (form.dataset.submitting === 'true') { event.preventDefault(); return; }
       if (!form.checkValidity()) { event.preventDefault(); form.reportValidity(); return; }
+      if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) { event.preventDefault(); return; }
       var submit = event.submitter || form.querySelector('[type="submit"]');
       if (submit && !submit.disabled) {
         form.dataset.submitting = 'true';
         submit.classList.add('is-loading');
         submit.setAttribute('aria-busy', 'true');
       }
+    });
+  });
+
+  document.querySelectorAll('[data-submit-on-change]').forEach(function (control) {
+    control.addEventListener('change', function () {
+      if (control.form && control.form.requestSubmit) control.form.requestSubmit();
+    });
+  });
+  document.querySelectorAll('[data-print]').forEach(function (button) {
+    button.addEventListener('click', function () { window.print(); });
+  });
+  document.querySelectorAll('[data-export-href]').forEach(function (button) {
+    button.addEventListener('click', function () { window.location.assign(button.dataset.exportHref); });
+  });
+  document.querySelectorAll('[data-confirm-click]').forEach(function (button) {
+    button.addEventListener('click', function (event) {
+      if (!window.confirm(button.dataset.confirmClick)) event.preventDefault();
     });
   });
 
@@ -93,6 +111,15 @@ document.addEventListener('DOMContentLoaded', function () {
       button.textContent = reveal ? 'Hide' : 'Show';
       button.setAttribute('aria-label', (reveal ? 'Hide' : 'Show') + ' ' + (input.id === 'confirm_password' ? 'confirmation password' : 'password'));
     });
+  });
+
+  var loginPasswordToggle = document.getElementById('togglePassword');
+  if (loginPasswordToggle) loginPasswordToggle.addEventListener('click', function () {
+    var password = document.getElementById('password');
+    if (!password) return;
+    var visible = password.type === 'password';
+    password.type = visible ? 'text' : 'password';
+    loginPasswordToggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
   });
 
   document.querySelectorAll('[data-confirm-password]').forEach(function (input) {

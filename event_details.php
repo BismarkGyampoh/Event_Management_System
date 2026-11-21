@@ -6,7 +6,7 @@ $eventId = filter_var($_GET['event_id'] ?? null, FILTER_VALIDATE_INT);
 if (!$eventId || $eventId < 1) { http_response_code(404); exit('Event not found.'); }
 $event = fetchOne("SELECT e.*, o.full_name AS organizer_name, o.company_name, v.venue_name, v.address, v.city, v.amenities
     FROM Events_007 e JOIN Organizers_007 o ON o.organizer_id = e.organizer_id
-    JOIN Venues_007 v ON v.venue_id = e.venue_id WHERE e.event_id = ? AND e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP", [$eventId]);
+    JOIN Venues_007 v ON v.venue_id = e.venue_id WHERE e.event_id = ? AND e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP AND o.approval_status = 'approved'", [$eventId]);
 if (!$event) { http_response_code(404); exit('This event is not available.'); }
 
 $event['available_tickets'] = 0;
