@@ -19,31 +19,107 @@ try {
         COALESCE(SUM(b.gateway_fee_minor) FILTER (WHERE b.status IN ('paid','refund_pending')), 0) AS fees_minor,
         COALESCE(SUM(b.organizer_net_minor) FILTER (WHERE b.status IN ('paid','refund_pending')), 0) AS net_minor
         FROM BookingOrders_007 b WHERE b.organizer_id = ?", [$organizerId]);
-} catch (Throwable $e) { $marketStats = null; }
+} catch (Throwable $e) {
+    error_log('Organizer payment summary could not be loaded.');
+    $marketStats = null;
+}
 
+$analyticsError = false;
+$myEvents = [];
+$dailyAnalytics = [];
+$upcomingEvents = [];
+$attendanceEvents = [];
 try {
-    // Get organizer's events
     $myEvents = fetchAll("
         SELECT e.*, v.venue_name, v.city,
-               (SELECT COUNT(*) FROM Tickets_007 WHERE event_id = e.event_id AND ticket_status NOT IN ('cancelled', 'expired')) as tickets_sold,
-               (SELECT COALESCE(SUM(amount), 0) FROM Payments_007 
-                WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE event_id = e.event_id) 
-                AND payment_status = 'completed') as revenue
+               (SELECT COUNT(*) FROM Tickets_007 t
+                WHERE t.event_id = e.event_id AND t.ticket_status IN ('confirmed', 'checked_in', 'used')) AS tickets_sold,
+               (SELECT COALESCE(SUM(p.amount), 0) FROM Tickets_007 t
+                JOIN Payments_007 p ON p.ticket_id = t.ticket_id
+                WHERE t.event_id = e.event_id AND t.booking_id IS NULL
+                    AND t.ticket_status IN ('confirmed', 'checked_in', 'used')
+                    AND p.payment_method = 'cash' AND p.payment_status = 'completed')
+               + (SELECT COALESCE(SUM(GREATEST(0, b.gross_minor - COALESCE(refunds.refunded_minor, 0))), 0)::numeric / 100
+                  FROM BookingOrders_007 b
+                  JOIN LATERAL (
+                      SELECT payment.marketplace_payment_id
+                      FROM MarketplacePayments_007 payment
+                      WHERE payment.booking_id = b.booking_id AND payment.status IN ('success', 'reversed')
+                      ORDER BY payment.verified_at DESC NULLS LAST, payment.marketplace_payment_id DESC
+                      LIMIT 1
+                  ) mp ON TRUE
+                  LEFT JOIN (
+                      SELECT marketplace_payment_id, SUM(amount_minor) AS refunded_minor
+                      FROM PaymentRefunds_007 WHERE status = 'processed'
+                      GROUP BY marketplace_payment_id
+                  ) refunds ON refunds.marketplace_payment_id = mp.marketplace_payment_id
+                  WHERE b.event_id = e.event_id AND b.status <> 'refunded') AS revenue
         FROM Events_007 e
         INNER JOIN Venues_007 v ON e.venue_id = v.venue_id
         WHERE e.organizer_id = :organizer_id
         ORDER BY e.event_date DESC
     ", [':organizer_id' => $organizerId]);
-    
-    // Get statistics
+
+    $dailyAnalytics = fetchAll("WITH processed_refunds AS (
+            SELECT marketplace_payment_id, SUM(amount_minor) AS refunded_minor
+            FROM PaymentRefunds_007 WHERE status = 'processed'
+            GROUP BY marketplace_payment_id
+        ), booking_ticket_counts AS (
+            SELECT booking_id, COUNT(*) FILTER (WHERE ticket_status IN ('confirmed', 'checked_in', 'used')) AS tickets_sold
+            FROM Tickets_007 WHERE booking_id IS NOT NULL GROUP BY booking_id
+        ), daily_sources AS (
+            SELECT COALESCE(b.paid_at, mp.verified_at)::date AS sale_date,
+                COALESCE(tc.tickets_sold, 0)::bigint AS tickets_sold,
+                GREATEST(0, b.gross_minor - COALESCE(r.refunded_minor, 0))::numeric / 100 AS revenue
+            FROM BookingOrders_007 b
+            JOIN LATERAL (
+                SELECT payment.marketplace_payment_id, payment.verified_at
+                FROM MarketplacePayments_007 payment
+                WHERE payment.booking_id = b.booking_id AND payment.status IN ('success', 'reversed')
+                ORDER BY payment.verified_at DESC NULLS LAST, payment.marketplace_payment_id DESC
+                LIMIT 1
+            ) mp ON TRUE
+            LEFT JOIN processed_refunds r ON r.marketplace_payment_id = mp.marketplace_payment_id
+            LEFT JOIN booking_ticket_counts tc ON tc.booking_id = b.booking_id
+            WHERE b.organizer_id = ? AND b.status <> 'refunded'
+                AND COALESCE(b.paid_at, mp.verified_at) >= CURRENT_DATE - INTERVAL '29 days'
+            UNION ALL
+            SELECT p.payment_date::date, COUNT(*)::bigint, COALESCE(SUM(p.amount), 0)
+            FROM Payments_007 p JOIN Tickets_007 t ON t.ticket_id = p.ticket_id
+            JOIN Events_007 e ON e.event_id = t.event_id
+            WHERE e.organizer_id = ? AND t.booking_id IS NULL
+                AND t.ticket_status IN ('confirmed', 'checked_in', 'used')
+                AND p.payment_method = 'cash' AND p.payment_status = 'completed'
+                AND p.payment_date >= CURRENT_DATE - INTERVAL '29 days'
+            GROUP BY p.payment_date::date
+        )
+        SELECT sale_date::text AS sale_date, SUM(tickets_sold) AS tickets_sold,
+            SUM(revenue) AS revenue
+        FROM daily_sources GROUP BY sale_date ORDER BY sale_date", [$organizerId, $organizerId]);
+
+    $upcomingEvents = fetchAll("SELECT event_id, event_name, event_date
+        FROM Events_007
+        WHERE organizer_id = ? AND event_status = 'published' AND event_date >= CURRENT_TIMESTAMP
+        ORDER BY event_date ASC LIMIT 5", [$organizerId]);
+
+    $attendanceEvents = fetchAll("SELECT e.event_id, e.event_name, e.event_date,
+            COUNT(t.ticket_id) FILTER (WHERE t.ticket_status IN ('confirmed', 'checked_in', 'used')) AS tickets_sold,
+            COUNT(t.ticket_id) FILTER (WHERE t.ticket_status = 'checked_in' OR t.check_in_time IS NOT NULL) AS checked_in
+        FROM Events_007 e JOIN Tickets_007 t ON t.event_id = e.event_id
+        WHERE e.organizer_id = ?
+        GROUP BY e.event_id, e.event_name, e.event_date
+        HAVING COUNT(t.ticket_id) FILTER (WHERE t.ticket_status = 'checked_in' OR t.check_in_time IS NOT NULL) > 0
+        ORDER BY e.event_date DESC LIMIT 5", [$organizerId]);
+
     $stats = [
         'total_events' => count($myEvents),
-        'published_events' => count(array_filter($myEvents, function($e) { return $e['event_status'] === 'published'; })),
-        'total_tickets' => array_sum(array_column($myEvents, 'tickets_sold')),
-        'total_revenue' => array_sum(array_column($myEvents, 'revenue'))
+        'published_events' => count(array_filter($myEvents, function ($event) { return $event['event_status'] === 'published'; })),
+        'total_tickets' => array_sum(array_map(function ($event) { return (int)$event['tickets_sold']; }, $myEvents)),
+        'total_revenue' => array_sum(array_map(function ($event) { return (float)$event['revenue']; }, $myEvents)),
     ];
-} catch (Exception $e) {
-    $myEvents = [];
+} catch (Throwable $e) {
+    error_log('Organizer analytics could not be loaded.');
+    $analyticsError = true;
     $stats = ['total_events' => 0, 'published_events' => 0, 'total_tickets' => 0, 'total_revenue' => 0];
 }
 ?>
@@ -55,6 +131,8 @@ try {
     <meta name="description" content="Manage your EventMS events, ticket sales and attendee activity.">
     <title><?php echo $pageTitle; ?></title>
     <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
+    <script src="<?php echo getAssetUrl('js/chart.umd.min.js'); ?>" defer></script>
+    <script src="<?php echo getAssetUrl('js/organizer-analytics.js'); ?>" defer></script>
 <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
 <body>
@@ -117,9 +195,13 @@ try {
                 <?php if ($approvalStatus === 'pending'): ?>
                     <div class="alert alert-warning" role="status"><strong>Application under review.</strong> You can prepare event drafts and update your profile. Publishing, bookings, and settlement tools unlock after admin approval.</div>
                 <?php endif; ?>
+
+                <?php if ($analyticsError): ?>
+                    <div class="alert alert-danger" role="alert">Analytics could not be loaded. Please refresh the page or try again later.</div>
+                <?php endif; ?>
                 
                 <!-- Statistics Cards -->
-                <?php if ($approvalStatus === 'approved'): ?><div class="row g-4 mb-4 dashboard-stat-grid">
+                <?php if ($approvalStatus === 'approved' && !$analyticsError): ?><div class="row g-4 mb-4 dashboard-stat-grid">
                     <div class="col-md-3">
                         <div class="card text-center border-0 shadow-sm h-100">
                             <div class="card-body">
@@ -152,7 +234,7 @@ try {
                             <div class="card-body">
                                 <i class="fas fa-coins fa-2x text-success mb-2"></i>
                                 <h4 class="fw-bold"><?php echo formatCurrency($stats['total_revenue']); ?></h4>
-                                <p class="text-muted small mb-0">Total Revenue</p>
+                                <p class="text-muted small mb-0">Verified Revenue</p>
                             </div>
                         </div>
                     </div>
@@ -162,6 +244,69 @@ try {
                 <section class="card border-0 shadow-sm mb-4 dashboard-panel"><div class="card-body"><div class="d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">Online payment overview</h2><a href="payment_account.php" class="btn btn-sm btn-outline-primary">Settlement account</a></div><div class="row g-3 mt-2"><div class="col-sm-6 col-lg"><small class="text-muted">Gross ticket sales</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['gross_minor']) / 100, 2); ?></div></div><div class="col-sm-6 col-lg"><small class="text-muted">Platform commission</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['commission_minor']) / 100, 2); ?></div></div><div class="col-sm-6 col-lg"><small class="text-muted">Gateway fees</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['fees_minor']) / 100, 2); ?></div></div><div class="col-sm-6 col-lg"><small class="text-muted">Organizer allocation</small><div class="fw-semibold">GHS <?php echo number_format(((int)$marketStats['net_minor']) / 100, 2); ?></div></div></div><p class="small text-muted mt-3 mb-0">Organizer allocation is calculated from verified payments. It does not confirm that a settlement has reached your bank.</p></div></section>
                 <?php endif; ?>
                 
+                <?php if ($approvalStatus === 'approved' && !$analyticsError): ?>
+                <section class="row g-4 mb-4" aria-label="Organizer analytics">
+                    <div class="col-lg-7">
+                        <div class="card border-0 shadow-sm h-100 dashboard-panel">
+                            <div class="card-header bg-white"><h2 class="h5 mb-0">Sales over the last 30 days</h2></div>
+                            <div class="card-body">
+                                <?php if ($dailyAnalytics): ?>
+                                    <canvas id="organizer-sales-chart" role="img" aria-label="Daily verified revenue and tickets sold"
+                                        data-labels="<?php echo htmlspecialchars(json_encode(array_column($dailyAnalytics, 'sale_date'), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>"
+                                        data-revenue="<?php echo htmlspecialchars(json_encode(array_map('floatval', array_column($dailyAnalytics, 'revenue')), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>"
+                                        data-tickets="<?php echo htmlspecialchars(json_encode(array_map('intval', array_column($dailyAnalytics, 'tickets_sold')), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>"></canvas>
+                                <?php else: ?>
+                                    <p class="text-muted mb-0">No ticket sales were recorded in the last 30 days.</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="card border-0 shadow-sm h-100 dashboard-panel">
+                            <div class="card-header bg-white"><h2 class="h5 mb-0">Upcoming published events</h2></div>
+                            <div class="card-body">
+                                <?php if ($upcomingEvents): ?>
+                                    <ul class="list-group list-group-flush">
+                                        <?php foreach ($upcomingEvents as $upcoming): ?>
+                                            <li class="list-group-item px-0 d-flex justify-content-between gap-3">
+                                                <span><?php echo htmlspecialchars($upcoming['event_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></span>
+                                                <time class="text-muted text-nowrap" datetime="<?php echo htmlspecialchars(date(DATE_ATOM, strtotime($upcoming['event_date'])), ENT_QUOTES, 'UTF-8'); ?>"><?php echo formatDate($upcoming['event_date']); ?></time>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <p class="text-muted mb-0">You have no upcoming published events.</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm dashboard-panel">
+                            <div class="card-header bg-white"><h2 class="h5 mb-0">Attendance</h2></div>
+                            <div class="card-body">
+                                <?php if ($attendanceEvents): ?>
+                                    <div class="table-responsive"><table class="table table-sm mb-0">
+                                        <thead><tr><th>Event</th><th>Date</th><th>Tickets sold</th><th>Checked in</th><th>Attendance</th></tr></thead>
+                                        <tbody><?php foreach ($attendanceEvents as $attendance): ?>
+                                            <?php $attendanceRate = (int)$attendance['tickets_sold'] > 0 ? ((int)$attendance['checked_in'] / (int)$attendance['tickets_sold']) * 100 : 0; ?>
+                                            <tr>
+                                                <td><?php echo htmlspecialchars($attendance['event_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></td>
+                                                <td><?php echo formatDate($attendance['event_date']); ?></td>
+                                                <td><?php echo number_format((int)$attendance['tickets_sold']); ?></td>
+                                                <td><?php echo number_format((int)$attendance['checked_in']); ?></td>
+                                                <td><?php echo number_format($attendanceRate, 1); ?>%</td>
+                                            </tr>
+                                        <?php endforeach; ?></tbody>
+                                    </table></div>
+                                <?php else: ?>
+                                    <p class="text-muted mb-0">No check-ins have been recorded for your events yet.</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <?php endif; ?>
+
                 <!-- My Events -->
                 <div class="card border-0 shadow-sm dashboard-panel">
                     <div class="card-header bg-white d-flex justify-content-between align-items-center">

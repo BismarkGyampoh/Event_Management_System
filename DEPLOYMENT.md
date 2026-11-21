@@ -15,7 +15,9 @@ current feature boundaries, see [`SYSTEM_DOCUMENTATION.md`](SYSTEM_DOCUMENTATION
    **Production core migration** and **Feature expansion migration**, in that
    order, before deploying the matching application code. They add unpaid cash
    reservations, login throttling, the ticketing and marketplace-payment schema,
-   favorites/waitlists/account tokens, and relevant integrity constraints.
+   favorites/waitlists/account tokens, relevant integrity constraints, widen
+   `Payments_007.amount` to support the payment service's supported GHS range,
+   and idempotently reconcile verified online payments into `Payments_007`.
    Review the statements and take a database backup first. Do not rerun the full
    setup script on a database with data.
 4. In the project dashboard, open **Connect** and choose **Session pooler**.

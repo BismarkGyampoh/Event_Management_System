@@ -35,11 +35,11 @@ The site uses PHP templates and forms rather than a separate SPA or REST backend
 | UI | Server-rendered PHP, `assets/css/main.css`, and vanilla JavaScript in `assets/js/script.js` |
 | UI assets | Unsplash-hosted event photography; Fraunces and Inter Tight from Google Fonts |
 | Payment | Paystack adapter; application enforces test mode |
-| Email | Resend API, dispatched from a database outbox worker |
+| Email | Resend API for queued booking confirmation and password-reset email |
 | Hosting files | Render Blueprint and Docker configuration; Supabase PostgreSQL is documented as the database deployment |
 | Package managers | No Composer or npm manifest is present in the project root |
 
-The ticket page loads QRCode.js from cdnjs and the admin reports page loads Chart.js from jsDelivr. Those pages need those CDN hosts reachable. Event photography and Google Fonts also require outbound browser access; the CSS declares local/system font fallbacks.
+The ticket page loads QRCode.js from cdnjs. Admin and organizer reports use the locally vendored Chart.js asset. Event photography and Google Fonts also require outbound browser access; the CSS declares local/system font fallbacks.
 
 ## 2. Repository map
 
@@ -47,6 +47,7 @@ The ticket page loads QRCode.js from cdnjs and the admin reports page loads Char
 /
 ├── index.php, browse_events.php, event_details.php   Public discovery pages
 ├── login.php, register.php, logout.php               Authentication entry points
+├── forgot_password.php, reset_password.php            Account password recovery
 ├── 404.php                                            Branded not-found page
 ├── admin/                                             Administrator pages
 ├── attendee/                                          Attendee pages
@@ -60,7 +61,8 @@ The ticket page loads QRCode.js from cdnjs and the admin reports page loads Char
 ├── scripts/process_notification_outbox.php            CLI email delivery worker
 ├── config/database.php                                Database, security headers, HTTPS/session setup
 ├── assets/css/main.css                                Shared design system and page styles
-├── assets/js/script.js                                Vanilla progressive enhancements
+├── assets/js/script.js                                Shared progressive enhancements
+├── assets/js/organizer-analytics.js                   Organizer Chart.js setup
 ├── database_setup_postgresql.sql                      Initial schema and in-file migrations
 ├── Dockerfile, docker-entrypoint.sh, render.yaml      Container and Render configuration
 ├── DEPLOYMENT.md                                      Render/Supabase deployment instructions
@@ -84,7 +86,10 @@ Administrator pages:
 | `admin/audit_logs.php` | Browse audit activity and inspect a selected record |
 | `admin/export_logs.php` | Export audit records |
 | `admin/reports.php` | Reporting and charts |
-| `admin/backup.php` | Create/download and restore application database backups |
+| `admin/backup.php` | Create, list, and restore application data backups |
+| `admin/download_backup.php` | Stream a selected backup to an authenticated administrator |
+| `admin/delete_backup.php` | Delete a selected backup using a CSRF-protected POST |
+| `admin/export_report.php` | Download an aggregate-only event report |
 | `admin/payments.php` | Review marketplace payment allocations and transaction status |
 | `admin/payment_settings.php` | Configure the default commission, test checkout enablement, and review organizer payment accounts |
 | `admin/refunds.php` | Approve or reject refund requests and track provider status |
@@ -99,7 +104,7 @@ Organizer routes check the live approval state through `requireOrganizerApproval
 
 | Route | Purpose |
 |---|---|
-| `organizer/dashboard.php` | Organizer metrics, event list, and payment overview |
+| `organizer/dashboard.php` | Owner-filtered event performance, verified revenue, 30-day sales, upcoming events, attendance, and payment overview |
 | `organizer/create_event.php` | Create an event, choose a venue, set dates/capacity/price/category, and upload a cover |
 | `organizer/my_events.php` | List and manage the organizer’s events |
 | `organizer/edit_event.php` | Edit an owned event |
@@ -121,6 +126,7 @@ Attendee-only routes call `requireRole(['attendee'])` or require a signed-in use
 |---|---|
 | `organizer/apply.php` | Public organizer application; creates a pending account and gives the applicant access to the draft workspace |
 | `register.php` | Create an attendee account |
+| `forgot_password.php`, `reset_password.php` | Request and complete a single-use, time-limited password reset for attendee or organizer accounts |
 | `attendee/dashboard.php` | Attendee overview |
 | `attendee/browse_events.php` | Authenticated event browsing |
 | `attendee/book_ticket.php` | Free/cash reservation and online-checkout entry |
@@ -140,7 +146,7 @@ The public login page detects administrator, organizer, or attendee credentials 
 
 Creates the PDO PostgreSQL connection, enables exception mode and native prepared statements, configures security response headers, detects HTTPS behind the configured proxy, and starts a strict cookie-only session with `HttpOnly`, `Secure` when HTTPS is detected, and `SameSite=Lax`.
 
-The response policy includes CSP, frame protections, content-type sniffing protection, referrer policy, permissions policy, and HSTS on HTTPS. The CSP allows the app’s self-hosted code, Google Fonts, Unsplash images, and the existing Chart.js/QRCode.js script CDNs. Inline scripts remain permitted for legacy page scripts; avoid adding new inline scripts when extending the UI.
+The response policy includes CSP, frame protections, content-type sniffing protection, referrer policy, permissions policy, and HSTS on HTTPS. The CSP allows self-hosted scripts, cdnjs (used by QR rendering), Google Fonts, and Unsplash images. Admin and organizer charts use the local Chart.js asset. New UI behavior should use self-hosted scripts rather than adding inline scripts or weakening CSP.
 
 ### `includes/functions.php`
 
@@ -188,13 +194,13 @@ There are two related booking paths:
 - The legacy `BookTicket_007` database function supports reservation/payment-method records used by the cash/free booking flow. Reservations have an expiry and are excluded from available capacity after cancellation/expiry.
 - `PaymentService::startCheckout` handles hosted online checkout. It validates quantity/email, requires admin-enabled payment settings and a provider-verified organizer subaccount, locks the event and ticket type, expires stale reservations, validates both ticket-type and event capacity, and snapshots the GHS gross amount and commission. Online reservations expire after 15 minutes. Each attempt receives a random `evt_…` reference and unique idempotency key.
 
-Paystack checkout is initialized with GHS and a hosted authorization URL. The application checks the URL is HTTPS and on a Paystack host before redirecting. The browser redirect alone does not confirm payment: `PaymentService::verifyAndConfirm` independently verifies the reference, status, amount, currency, attendee email when present, commission snapshot when present, and organizer subaccount. It creates one ticket per reserved unit and records the verified payment, gateway fee, organizer allocation, and paid booking in a database transaction. Repeated verification is designed to be idempotent.
+Paystack checkout is initialized with GHS and a hosted authorization URL. The application checks the URL is HTTPS and on a Paystack host before redirecting. The browser redirect alone does not confirm payment: `PaymentService::verifyAndConfirm` independently verifies the reference, status, amount, currency, attendee email when present, commission snapshot when present, and organizer subaccount. It creates one ticket per reserved unit, writes the verified per-ticket `Payments_007` records, and updates the marketplace payment and booking in a database transaction. `Payments_007.amount` uses `NUMERIC(13,2)` so the legacy ledger can represent the payment service's supported GHS amount range. Repeated verification is designed to be idempotent. Late successful payments after the reservation expires are recorded against cancelled ticket rows and flagged for administrator refund review; those tickets are not valid for entry.
 
 Commission is configured by the administrator as a platform-wide default in basis points and snapshotted on each booking. Monetary payment calculations use integer minor units through `includes/payments/Money.php`. The organizer allocation is gross less commission and provider fee. The stored allocation is not proof that a bank settlement has completed.
 
 ### Webhook and email confirmation
 
-`webhooks/paystack.php` accepts POST only, limits payload size, verifies Paystack signatures using test-mode secrets, hashes payloads for deduplication, records webhook processing state, and independently verifies successful charges. It also reconciles supported Paystack refund events against the provider before updating refund/booking state. Duplicate webhook deliveries are safe to retry.
+`webhooks/paystack.php` accepts POST only, limits payload size, verifies Paystack signatures using test-mode secrets, hashes payloads for deduplication, records webhook processing state, and independently verifies successful and failed charges. It also reconciles supported Paystack refund events against the provider before updating refund, booking, and ticket-level payment state. Duplicate webhook deliveries are safe to retry.
 
 After a paid booking is confirmed, a `NotificationOutbox_007` row is queued. Run `php scripts/process_notification_outbox.php` from the CLI to send booking-confirmation email through Resend. The worker claims jobs with PostgreSQL row locks/`SKIP LOCKED`, retries failures with backoff, and uses an idempotency key. Schedule it separately; it is not a web request or an automatic Render cron in the checked-in Blueprint.
 
@@ -215,7 +221,7 @@ The authoritative schema and migrations are in [`database_setup_postgresql.sql`]
 | `TicketTypes_007` | Event-specific ticket category, price in minor units, quantity, active flag, sale window |
 | `BookingOrders_007`, `BookingItems_007` | Reservation/order header and ticket type/quantity/price snapshots; ties attendee, event, and organizer together |
 | `Tickets_007` | Individual ticket number/status, attendee/event, optional order/type, expiry, check-in time |
-| `Payments_007` | Legacy ticket-level cash/payment status records |
+| `Payments_007` | Ticket-level cash records plus a per-ticket projection of verified online payments; `MarketplacePayments_007` remains canonical for provider transaction state |
 | `MarketplacePayments_007` | Paystack transaction reference, idempotency, amount/currency/status, provider transaction and fee |
 | `OrganizerPaymentAccounts_007` | One organizer’s Paystack subaccount and masked settlement account details/review status |
 | `PlatformPaymentSettings_007` | Singleton platform commission, fee payer, refund mode, test checkout toggle |
@@ -224,12 +230,12 @@ The authoritative schema and migrations are in [`database_setup_postgresql.sql`]
 | `PaymentWebhookEvents_007` | Verified webhook event hash/type/reference and processing status; unique provider/payload hash |
 | `NotificationOutbox_007` | Durable booking-confirmation email work items and retry state |
 | `Audit_Log_007`, `LoginAttempts_007` | Administrative/activity audit records and authentication throttling state |
-| `EventFavorites_007`, `EventWaitlist_007`, `AccountTokens_007` | Supporting schema for favorites, waitlists, and hashed verification/reset tokens |
+| `EventFavorites_007`, `EventWaitlist_007`, `AccountTokens_007` | Supporting schema for favorites, waitlists, and single-use hashed verification/reset tokens |
 | `Vendors_007`, `Event_Vendors_007` | Vendor and event/vendor service association schema |
 
 Database functions include `BookTicket_007`, `CancelBooking_007`, `ExpireReservations_007`, and `PromoteWaitlist_007`. Triggers maintain timestamps and audit ticket/event changes. Indexes cover event owner/venue/date/category, attendee tickets, payment/audit lookups, order expiry, webhook references, refunds, and outbox claiming. Constraints enforce positive capacities/quantities, valid statuses, unique transaction/ticket references, GHS marketplace currency, and booking/event/attendee ownership relationships.
 
-The SQL file contains an initial schema plus named core and feature-expansion sections for an already initialized database. For a new empty database, run the entire file once. For a database that already contains data, follow the migration order in `DEPLOYMENT.md`, take a backup first, and do not rerun the complete initial setup over live data.
+The SQL file contains an initial schema plus named core and feature-expansion sections for an already initialized database. The feature expansion ends with an idempotent reconciliation of verified marketplace payments into ticket-level payment rows. For a new empty database, run the entire file once. For a database that already contains data, follow the migration order in `DEPLOYMENT.md`, take a backup first, and do not rerun the complete initial setup over live data.
 
 ## 7. Configuration reference
 
@@ -252,7 +258,7 @@ Set these as environment values. The names below are configuration keys, not sec
 | `PAYSTACK_MODE` | Must be `test` for the current payment implementation |
 | `PAYSTACK_TEST_SECRET_KEY` | Paystack test API secret; server-side only |
 | `PAYSTACK_TEST_WEBHOOK_SECRET` | Paystack test webhook signing secret; server-side only |
-| `RESEND_API_KEY` | Resend API secret used by the CLI email worker |
+| `RESEND_API_KEY` | Resend API secret used for booking confirmations and password-reset email |
 | `RESEND_FROM_EMAIL` | Verified sender address configured in Resend |
 
 Never add actual values to this file, SQL, screenshots, logs, or source control. `render.yaml` marks credentials as unsynchronized values that must be supplied in the Render dashboard. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the hosted setup steps.
@@ -282,7 +288,7 @@ Render’s local filesystem is ephemeral on the documented free plan. Database b
 - State-changing forms use CSRF tokens where implemented; webhook requests use provider signature verification instead.
 - Attendee and organizer passwords are stored as password hashes. The virtual administrator credential is read from environment settings and is not stored in the user tables. Login failures are rate-limited using `LoginAttempts_007`.
 - PDO exception mode and prepared statements are enabled. Do not concatenate untrusted input into SQL.
-- HTML output is escaped in the server-rendered templates. Continue context-aware escaping for any new content.
+- HTML output is escaped in the server-rendered templates, including attendee names shown during ticket check-in. Continue context-aware escaping for any new content.
 - Sessions use strict mode, cookie-only IDs, `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS.
 - Event upload paths are generated/validated by the upload helper; do not accept arbitrary filesystem paths or serve executable uploads.
 - Payment secrets are server-side only. Card information is handled by Paystack’s hosted checkout; the application does not store PAN/CVV data.
@@ -299,14 +305,14 @@ These points are important when describing the product or planning production wo
 
 1. **Payments are test-mode only.** The adapter interface has Paystack operations, but only `PaystackGateway` is implemented. A Flutterwave adapter is not present. Live mode is deliberately rejected.
 2. **Provider and marketplace readiness is external.** Paystack subaccount eligibility, KYC, fee behavior, settlement timing, and reversals require provider/account approval. The database allocation is not confirmation of bank settlement.
-3. **Email scope is limited.** Resend sends queued booking-confirmation email after verified paid checkout. Account verification and password-reset delivery are not wired as complete user workflows, despite supporting columns/token schema.
+3. **Email delivery requires configuration.** Resend sends queued booking-confirmation email after verified paid checkout and sends password-reset links directly for eligible attendee/organizer accounts. Configure the Resend API key and verified sender in the hosting environment; reset requests remain generic if email delivery fails.
 4. **Favorites and waitlists are not a complete attendee-facing feature.** Supporting tables and a waitlist-promotion database function exist, but a full user-facing save/join/manage workflow is not exposed by the current route set.
 5. **Vendor tables are schema-only in the current route inventory.** There is no vendor management page group.
 6. **Settlement synchronization is manual/not complete.** `PaymentSettlements_007` exists, but dashboard wording and deployment notes distinguish verified allocations from actual payout confirmation.
 7. **Worker scheduling is operator-managed.** The outbox worker must be scheduled separately; the checked-in Render Blueprint does not provision that schedule.
 8. **Persistence/scaling needs follow-up.** Render local files are ephemeral, and default PHP sessions are local to an instance.
 9. **Automated test suite not found.** There is no test runner or test directory in the current repository inventory. Payment failure/concurrency, browser accessibility, and real viewport checks need a separately established test/staging setup.
-10. **Some UI assets are remote.** Unsplash photos, Google Fonts, Chart.js, and QRCode.js need their respective external hosts; fallback fonts exist, but charts/QR rendering depend on their libraries.
+10. **Some UI assets are remote.** Unsplash photos, Google Fonts, and QRCode.js need their respective external hosts; fallback fonts exist, Chart.js is self-hosted, and QR rendering depends on its library.
 
 ## 11. Maintenance conventions
 

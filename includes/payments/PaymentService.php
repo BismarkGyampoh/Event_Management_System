@@ -38,6 +38,10 @@ final class PaymentService
             $this->db->prepare("UPDATE Tickets_007 SET ticket_status = 'expired' WHERE event_id = ? AND ticket_status = 'booked' AND expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP")->execute([$eventId]);
             $this->db->prepare("UPDATE Payments_007 p SET payment_status = 'failed' FROM Tickets_007 t WHERE p.ticket_id = t.ticket_id AND t.event_id = ? AND t.ticket_status = 'expired' AND p.payment_status = 'pending'")->execute([$eventId]);
             $this->db->prepare("UPDATE BookingOrders_007 SET status = 'expired', updated_at = CURRENT_TIMESTAMP WHERE event_id = ? AND status = 'pending' AND expires_at <= CURRENT_TIMESTAMP")->execute([$eventId]);
+            $this->db->prepare("UPDATE MarketplacePayments_007 p SET status = 'cancelled', provider_status = 'abandoned'
+                FROM BookingOrders_007 b
+                WHERE p.booking_id = b.booking_id AND b.event_id = ? AND b.status = 'expired'
+                    AND p.status IN ('initializing', 'pending')")->execute([$eventId]);
             $openOrder = $this->db->prepare("SELECT 1 FROM BookingOrders_007 WHERE event_id = ? AND attendee_id = ? AND status = 'pending' AND expires_at > CURRENT_TIMESTAMP LIMIT 1");
             $openOrder->execute([$eventId, $attendeeId]);
             if ($openOrder->fetchColumn()) throw new RuntimeException('You already have an active checkout for this event. Finish it or wait for its reservation to expire.');
@@ -148,7 +152,18 @@ final class PaymentService
         if (isset($verified['transaction_charge']) && (int)$verified['transaction_charge'] !== (int)$row['commission_minor']) {
             throw new RuntimeException('Verified payment commission does not match the booking snapshot.');
         }
-        if (($verified['status'] ?? '') !== 'success') return ['status' => (string)($verified['status'] ?? 'pending'), 'booking_reference' => $row['booking_reference']];
+        if (($verified['status'] ?? '') !== 'success') {
+            $providerStatus = strtolower((string)($verified['status'] ?? 'pending'));
+            $paymentStatus = $providerStatus === 'failed' ? 'failed' : ($providerStatus === 'abandoned' ? 'cancelled' : 'pending');
+            $update = $this->db->prepare("UPDATE MarketplacePayments_007
+                SET status = ?, provider_status = ?
+                WHERE marketplace_payment_id = ? AND status IN ('initializing', 'pending')");
+            $update->execute([$paymentStatus, substr($providerStatus, 0, 32), $row['marketplace_payment_id']]);
+            return [
+                'status' => $paymentStatus === 'failed' ? 'failed' : ($paymentStatus === 'cancelled' ? 'cancelled' : 'pending'),
+                'booking_reference' => $row['booking_reference'],
+            ];
+        }
         $verifiedSubaccount = $verified['subaccount']['subaccount_code'] ?? ($verified['subaccount'] ?? null);
         if (!is_string($verifiedSubaccount) || !hash_equals((string)$row['subaccount_code'], $verifiedSubaccount)) {
             throw new RuntimeException('Verified payment recipient does not match this organiser.');
@@ -168,21 +183,35 @@ final class PaymentService
             $paymentLock->execute([$row['marketplace_payment_id']]);
             $payment = $paymentLock->fetch();
             if ($payment['status'] === 'success') {
+                if (in_array($booking['status'], ['refund_pending', 'partially_refunded', 'refunded'], true)) {
+                    $this->ensureHistoricalTicketRows((int)$booking['booking_id']);
+                }
+                $this->syncLegacyTicketPayments((int)$booking['booking_id'], (int)$payment['marketplace_payment_id']);
                 if ($booking['status'] === 'paid') $this->queueBookingConfirmation((int)$booking['booking_id']);
                 $this->db->commit();
                 return ['status' => $booking['status'] === 'refund_pending' ? 'refund_pending' : 'success', 'booking_reference' => $booking['booking_reference']];
+            }
+            if ($payment['status'] === 'reversed' && in_array($booking['status'], ['refunded', 'partially_refunded'], true)) {
+                $this->ensureHistoricalTicketRows((int)$booking['booking_id']);
+                $this->syncLegacyTicketPayments((int)$booking['booking_id'], (int)$payment['marketplace_payment_id']);
+                $this->db->commit();
+                return ['status' => $booking['status'], 'booking_reference' => $booking['booking_reference']];
             }
             $providerId = (string)($verified['id'] ?? '');
             if ($providerId === '') throw new RuntimeException('Payment provider returned no transaction identifier.');
             if ($booking['status'] !== 'pending' || strtotime($booking['expires_at']) <= time() || $liveApprovalStatus !== 'approved') {
                 $p = $this->db->prepare("UPDATE MarketplacePayments_007 SET status = 'success', provider_transaction_id = ?, provider_fee_minor = ?, provider_status = 'success', verified_at = CURRENT_TIMESTAMP WHERE marketplace_payment_id = ?");
                 $p->execute([$providerId, $fee, $payment['marketplace_payment_id']]);
-                $b = $this->db->prepare("UPDATE BookingOrders_007 SET status = 'refund_pending', gateway_fee_minor = ?, organizer_net_minor = GREATEST(0, gross_minor - commission_minor - ?), updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");
+                $b = $this->db->prepare("UPDATE BookingOrders_007 SET status = 'refund_pending', gateway_fee_minor = ?,
+                    organizer_net_minor = GREATEST(0, gross_minor - commission_minor - ?),
+                    paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");
                 $b->execute([$fee, $fee, $booking['booking_id']]);
                 $refund = $this->db->prepare("INSERT INTO PaymentRefunds_007 (marketplace_payment_id, requested_by, amount_minor, reason)
                     VALUES (?, ?, ?, 'Payment completed after the ticket reservation expired; administrator review required')
                     ON CONFLICT (marketplace_payment_id) WHERE status IN ('requested','processing','needs_attention') DO NOTHING");
                 $refund->execute([$payment['marketplace_payment_id'], $booking['attendee_id'], $booking['gross_minor']]);
+                $this->ensureHistoricalTicketRows((int)$booking['booking_id']);
+                $this->syncLegacyTicketPayments((int)$booking['booking_id'], (int)$payment['marketplace_payment_id']);
                 $this->db->commit();
                 return ['status' => 'refund_pending', 'booking_reference' => $booking['booking_reference']];
             }
@@ -202,6 +231,7 @@ final class PaymentService
             $payUpdate->execute([$providerId, $fee, $payment['marketplace_payment_id']]);
             $bookUpdate = $this->db->prepare("UPDATE BookingOrders_007 SET status = 'paid', gateway_fee_minor = ?, organizer_net_minor = gross_minor - commission_minor - ?, paid_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");
             $bookUpdate->execute([$fee, $fee, $booking['booking_id']]);
+            $this->syncLegacyTicketPayments((int)$booking['booking_id'], (int)$payment['marketplace_payment_id']);
             $this->queueBookingConfirmation((int)$booking['booking_id']);
             $this->db->commit();
             return ['status' => 'success', 'booking_reference' => $booking['booking_reference']];
@@ -216,5 +246,62 @@ final class PaymentService
         $stmt = $this->db->prepare("INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
             VALUES ('booking_confirmed', ?, ?) ON CONFLICT (idempotency_key) DO NOTHING");
         $stmt->execute([$bookingId, 'booking-confirmed-' . $bookingId]);
+    }
+
+    private function syncLegacyTicketPayments(int $bookingId, int $marketplacePaymentId): void
+    {
+        $stmt = $this->db->prepare("INSERT INTO Payments_007
+                (ticket_id, attendee_id, amount, payment_method, payment_status, payment_date)
+            SELECT t.ticket_id, t.attendee_id, bi.unit_price_minor / 100.0, 'online',
+                CASE WHEN b.status = 'refunded' THEN 'refunded'
+                     WHEN b.status = 'refund_pending' THEN 'refund_pending'
+                     ELSE 'completed' END,
+                COALESCE(mp.verified_at, b.paid_at, b.created_at)
+            FROM Tickets_007 t
+            JOIN BookingOrders_007 b ON b.booking_id = t.booking_id
+            JOIN MarketplacePayments_007 mp ON mp.booking_id = b.booking_id
+                AND mp.marketplace_payment_id = ? AND mp.status IN ('success', 'reversed')
+            JOIN BookingItems_007 bi ON bi.booking_id = b.booking_id AND bi.ticket_type_id = t.ticket_type_id
+            WHERE b.booking_id = ?
+            ON CONFLICT (ticket_id) DO UPDATE
+                SET payment_status = EXCLUDED.payment_status, payment_date = EXCLUDED.payment_date
+                WHERE Payments_007.payment_method = 'online'
+                    AND Payments_007.payment_status IN ('pending', 'failed', 'refund_pending')");
+        $stmt->execute([$marketplacePaymentId, $bookingId]);
+    }
+
+    private function ensureHistoricalTicketRows(int $bookingId): void
+    {
+        $existing = $this->db->prepare('SELECT 1 FROM Tickets_007 WHERE booking_id = ? LIMIT 1');
+        $existing->execute([$bookingId]);
+        if ($existing->fetchColumn()) return;
+
+        $bookingStmt = $this->db->prepare("SELECT b.event_id, b.attendee_id,
+                COALESCE(mp.verified_at, b.paid_at, b.created_at) AS booking_date
+            FROM BookingOrders_007 b JOIN MarketplacePayments_007 mp ON mp.booking_id = b.booking_id
+            WHERE b.booking_id = ? AND b.status IN ('refund_pending', 'partially_refunded', 'refunded')
+                AND mp.status IN ('success', 'reversed')
+            ORDER BY mp.verified_at DESC NULLS LAST, mp.marketplace_payment_id DESC LIMIT 1");
+        $bookingStmt->execute([$bookingId]);
+        $booking = $bookingStmt->fetch();
+        if (!$booking) return;
+
+        $itemStmt = $this->db->prepare('SELECT ticket_type_id, quantity FROM BookingItems_007 WHERE booking_id = ?');
+        $itemStmt->execute([$bookingId]);
+        foreach ($itemStmt->fetchAll() as $item) {
+            for ($i = 0; $i < (int)$item['quantity']; $i++) {
+                $ticket = $this->db->prepare("INSERT INTO Tickets_007
+                    (event_id, attendee_id, ticket_number, ticket_status, booking_id, ticket_type_id, booking_date)
+                    VALUES (?, ?, ?, 'cancelled', ?, ?, ?)");
+                $ticket->execute([
+                    $booking['event_id'],
+                    $booking['attendee_id'],
+                    strtoupper(bin2hex(random_bytes(10))),
+                    $bookingId,
+                    $item['ticket_type_id'],
+                    $booking['booking_date'],
+                ]);
+            }
+        }
     }
 }

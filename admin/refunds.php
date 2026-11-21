@@ -17,7 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $bookingId = $order->fetchColumn();
             if ($bookingId) {
                 $pdo->prepare("UPDATE PaymentRefunds_007 SET status = 'rejected', approved_by = ?, approved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE refund_id = ?")->execute([getCurrentUserId(), $refundId]);
-                $pdo->prepare("UPDATE BookingOrders_007 b SET status = CASE WHEN EXISTS (SELECT 1 FROM Tickets_007 t WHERE t.booking_id = b.booking_id) THEN 'paid' ELSE 'expired' END, updated_at = CURRENT_TIMESTAMP WHERE b.booking_id = ? AND b.status = 'refund_pending'")->execute([$bookingId]);
+                $pdo->prepare("UPDATE BookingOrders_007 b SET status = CASE WHEN EXISTS (SELECT 1 FROM Tickets_007 t WHERE t.booking_id = b.booking_id AND t.ticket_status IN ('confirmed', 'checked_in', 'used')) THEN 'paid' ELSE 'expired' END, updated_at = CURRENT_TIMESTAMP WHERE b.booking_id = ? AND b.status = 'refund_pending'")->execute([$bookingId]);
+                $pdo->prepare("UPDATE Payments_007 SET payment_status = 'completed'
+                    WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE booking_id = ? AND ticket_status IN ('confirmed', 'checked_in', 'used'))
+                        AND payment_method = 'online' AND payment_status = 'refund_pending'")->execute([$bookingId]);
                 $pdo->commit();
                 logAuditAction(getCurrentUserId(), 'admin', 'UPDATE', 'PaymentRefunds_007', $refundId, [], ['status' => 'rejected']);
                 $message = 'Refund request rejected.';
@@ -37,6 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$refund || $refund['status'] !== 'requested' || $refund['payment_status'] !== 'success') throw new RuntimeException('Refund is not eligible for approval.');
                 $providerReference = 'rfd_' . str_pad((string)$refundId, 12, '0', STR_PAD_LEFT);
                 $pdo->prepare("UPDATE PaymentRefunds_007 SET status = 'processing', provider_refund_id = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE refund_id = ?")->execute([$providerReference, getCurrentUserId(), $refundId]);
+                $pdo->prepare("UPDATE Payments_007 SET payment_status = 'refund_pending'
+                    WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE booking_id = (
+                        SELECT booking_id FROM MarketplacePayments_007 WHERE marketplace_payment_id = ?
+                    )) AND payment_method = 'online' AND payment_status = 'completed'")
+                    ->execute([$refund['marketplace_payment_id']]);
                 $pdo->commit();
                 $gateway = new PaystackGateway();
                 $result = $gateway->refund($refund['transaction_reference'], (int)$refund['amount_minor'], $refund['reason'], $providerReference);

@@ -485,6 +485,7 @@ try {
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
                 <?php endif; ?>
+                <?php displayFlashMessages(); ?>
                 
                 <div class="row">
                     <!-- Create Backup -->
@@ -596,11 +597,13 @@ try {
                                                             </button>
                                                         </form>
                                                         <?php endif; ?>
-                                                        <a href="delete_backup.php?file=<?php echo urlencode($backup['filename']); ?>" 
-                                                           class="btn btn-outline-danger"
-                                                           data-confirm-click="Are you sure you want to delete this backup?">
-                                                            <i class="fas fa-trash"></i>
-                                                        </a>
+                                                        <form method="post" action="delete_backup.php" class="d-inline" data-confirm="Are you sure you want to delete this backup?">
+                                                            <?php echo csrfTokenField(); ?>
+                                                            <input type="hidden" name="file" value="<?php echo htmlspecialchars($backup['filename']); ?>">
+                                                            <button type="submit" class="btn btn-outline-danger">
+                                                                <i class="fas fa-trash"></i>
+                                                            </button>
+                                                        </form>
                                                     </div>
                                                 </td>
                                             </tr>

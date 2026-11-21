@@ -20,6 +20,9 @@ try {
     $refund->execute([$order['marketplace_payment_id'], getCurrentUserId(), $order['gross_minor'], $reason]);
     if ($refund->rowCount() !== 1) throw new RuntimeException('A refund request is already open for this booking.');
     $pdo->prepare("UPDATE BookingOrders_007 SET status = 'refund_pending', updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?")->execute([$bookingId]);
+    $pdo->prepare("UPDATE Payments_007 SET payment_status = 'refund_pending'
+        WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE booking_id = ?)
+            AND payment_method = 'online' AND payment_status = 'completed'")->execute([$bookingId]);
     $pdo->commit();
     setFlashMessage('success', 'Refund request sent for administrator review.');
 } catch (Throwable $e) {

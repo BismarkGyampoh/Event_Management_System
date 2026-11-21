@@ -49,7 +49,7 @@ try {
         $reset->execute([$eventId]);
     }
     $pdo->commit();
-    if ($event['event'] === 'charge.success' && $reference !== '') {
+    if (in_array($event['event'], ['charge.success', 'charge.failed'], true) && $reference !== '') {
         (new PaymentService($pdo))->verifyAndConfirm($reference);
         $status = 'processed';
     } elseif (in_array($event['event'], ['refund.pending', 'refund.processing', 'refund.needs-attention', 'refund.failed', 'refund.processed'], true)) {
@@ -101,11 +101,23 @@ try {
             $bookingStatus = (int)$refundRow['amount_minor'] >= (int)$refundRow['gross_minor'] ? 'refunded' : 'partially_refunded';
             $pdo->prepare('UPDATE BookingOrders_007 SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?')->execute([$bookingStatus, $refundRow['booking_id']]);
             $pdo->prepare("UPDATE MarketplacePayments_007 SET status = 'reversed' WHERE marketplace_payment_id = ?")->execute([$refundRow['marketplace_payment_id']]);
+            $legacyStatus = $bookingStatus === 'refunded' ? 'refunded' : 'completed';
+            $pdo->prepare("UPDATE Payments_007 SET payment_status = ?
+                WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE booking_id = ?)
+                    AND payment_method = 'online' AND payment_status IN ('completed', 'refund_pending')")
+                ->execute([$legacyStatus, $refundRow['booking_id']]);
             if ($bookingStatus === 'refunded') $pdo->prepare("UPDATE Tickets_007 SET ticket_status = 'cancelled' WHERE booking_id = ? AND ticket_status IN ('confirmed','booked')")->execute([$refundRow['booking_id']]);
             if ($bookingStatus === 'refunded') $pdo->query('SELECT PromoteWaitlist_007(' . (int)$refundRow['event_id'] . ')');
         } elseif ($refundStatus === 'failed') {
-            $restore = $pdo->prepare("UPDATE BookingOrders_007 b SET status = CASE WHEN EXISTS (SELECT 1 FROM Tickets_007 t WHERE t.booking_id = b.booking_id) THEN 'paid' ELSE 'expired' END, updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");
+            $restore = $pdo->prepare("UPDATE BookingOrders_007 b SET status = CASE WHEN EXISTS (
+                    SELECT 1 FROM Tickets_007 t WHERE t.booking_id = b.booking_id
+                        AND t.ticket_status IN ('confirmed', 'checked_in', 'used')
+                ) THEN 'paid' ELSE 'expired' END, updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");
             $restore->execute([$refundRow['booking_id']]);
+            $pdo->prepare("UPDATE Payments_007 SET payment_status = 'completed'
+                WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE booking_id = ? AND ticket_status IN ('confirmed', 'checked_in', 'used'))
+                    AND payment_method = 'online' AND payment_status = 'refund_pending'")
+                ->execute([$refundRow['booking_id']]);
         }
         $pdo->commit();
         $status = 'processed';

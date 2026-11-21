@@ -28,17 +28,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $messageType = 'danger';
         } else {
             try {
-                $sql = "SELECT * FROM CancelBooking_007(CAST(? AS INTEGER), CAST(? AS INTEGER))";
-                $stmt = getDbConnection()->prepare($sql);
-                $stmt->execute([$ticketId, $attendeeId]);
-                $result = $stmt->fetch();
-                
-                if ($result && isset($result['status']) && $result['status'] === 'Success') {
-                    setFlashMessage('success', $result['message']);
-                    redirect('my_bookings.php');
-                } else {
-                    $message = $result['message'] ?? 'Error cancelling booking.';
+                $cancelTarget = fetchOne('SELECT t.booking_id, p.payment_method
+                    FROM Tickets_007 t LEFT JOIN Payments_007 p ON p.ticket_id = t.ticket_id
+                    WHERE t.ticket_id = ? AND t.attendee_id = ?', [$ticketId, $attendeeId]);
+                if (!$cancelTarget) {
+                    $message = 'Booking not found.';
                     $messageType = 'danger';
+                } elseif ($cancelTarget['booking_id'] !== null || $cancelTarget['payment_method'] === 'online') {
+                    $message = 'Online bookings must use the refund request process.';
+                    $messageType = 'danger';
+                } else {
+                    $sql = "SELECT * FROM CancelBooking_007(CAST(? AS INTEGER), CAST(? AS INTEGER))";
+                    $stmt = getDbConnection()->prepare($sql);
+                    $stmt->execute([$ticketId, $attendeeId]);
+                    $result = $stmt->fetch();
+
+                    if ($result && isset($result['status']) && $result['status'] === 'Success') {
+                        setFlashMessage('success', $result['message']);
+                        redirect('my_bookings.php');
+                    } else {
+                        $message = $result['message'] ?? 'Error cancelling booking.';
+                        $messageType = 'danger';
+                    }
                 }
             } catch (Exception $e) {
                 error_log('Attendee booking cancellation error: ' . $e->getMessage());
@@ -63,7 +74,7 @@ try {
         SELECT t.ticket_id, t.ticket_number, t.ticket_status, t.booking_date,
                e.event_name, e.event_date, e.ticket_price, e.event_id, e.event_status,
                v.venue_name, v.city, v.address, b.booking_id AS marketplace_booking_id, b.status AS marketplace_booking_status,
-               p.amount as payment_amount, p.payment_status as payment_status
+               p.amount as payment_amount, p.payment_status as payment_status, p.payment_method
         FROM Tickets_007 t
         INNER JOIN Events_007 e ON t.event_id = e.event_id
         INNER JOIN Venues_007 v ON e.venue_id = v.venue_id
@@ -206,7 +217,7 @@ $totalPages = ceil($totalBookings / $perPage);
                                                     <a href="ticket.php?ticket_id=<?php echo $booking['ticket_id']; ?>" class="btn btn-sm btn-outline-primary mb-1">
                                                         <i class="fas fa-qrcode"></i> View Ticket
                                                     </a>
-                                                    <?php if ($booking['event_status'] !== 'cancelled' && $booking['ticket_status'] !== 'cancelled' && strtotime($booking['event_date']) > time()): ?>
+                                                    <?php if (empty($booking['marketplace_booking_id']) && $booking['payment_method'] !== 'online' && $booking['event_status'] !== 'cancelled' && $booking['ticket_status'] !== 'cancelled' && strtotime($booking['event_date']) > time()): ?>
                                                         <form method="POST" class="d-inline" data-confirm="Cancel this booking? If you already paid in cash, contact the organizer about the refund.">
                                                             <?php echo csrfTokenField(); ?>
                                                             <input type="hidden" name="action" value="cancel">
