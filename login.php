@@ -275,6 +275,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <i class="fas fa-sign-in-alt me-2"></i>Sign In
                         </button>
                     </form>
+
+                    <section class="organizer-signup-cta" aria-labelledby="organizer-signup-title">
+                        <h2 id="organizer-signup-title">Want to host events?</h2>
+                        <p>Create an organizer account and submit it for admin approval.</p>
+                        <a class="btn btn-outline-primary w-100" href="<?php echo getBaseUrl(); ?>organizer/apply.php">Apply for an organizer account</a>
+                    </section>
                     
                     <p class="text-center text-muted mt-4 mb-0">
                         New to EventMS?
