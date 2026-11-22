@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             // Verify ticket belongs to organizer's event
             $ticket = fetchOne("
-                SELECT t.ticket_id, t.ticket_number, t.ticket_status,
+                SELECT t.ticket_id, t.ticket_number, t.ticket_status, t.booking_id,
                        e.event_name, e.event_id, e.event_status, a.full_name as attendee_name,
                        p.payment_status
                 FROM Tickets_007 t
@@ -141,6 +141,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         logAuditAction($organizerId, 'organizer', 'CHECK_IN', 'Tickets_007', $ticketId, $ticket, ['status' => 'checked_in']);
                         $pdo->commit();
+                        if (!empty($ticket['booking_id'])) {
+                            executeQuery(
+                                "INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
+                                 VALUES ('checkin_confirmed', ?, ?) ON CONFLICT (idempotency_key) DO NOTHING",
+                                [(int)$ticket['booking_id'], 'checkin-' . $ticketId]
+                            );
+                        }
                         
                         $message = 'Successfully checked in: ' . ($ticket['attendee_name'] ?? 'Ticket ' . $ticket['ticket_number']);
                         $messageType = 'success';

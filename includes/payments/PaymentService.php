@@ -15,7 +15,7 @@ final class PaymentService
         $this->gateway = $gateway ?: new PaystackGateway();
     }
 
-    public function startCheckout(int $attendeeId, int $eventId, int $ticketTypeId, int $quantity, string $email, string $callbackUrl): array
+    public function startCheckout(int $attendeeId, int $eventId, int $ticketTypeId, int $quantity, string $email, string $callbackUrl, string $promoCode = ''): array
     {
         if ($quantity < 1 || $quantity > 10 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new InvalidArgumentException('Choose between 1 and 10 tickets and provide a valid account email.');
@@ -73,6 +73,27 @@ final class PaymentService
             if (!$subaccount) throw new RuntimeException('The organiser payment account is not yet verified and active.');
 
             $gross = (int)$type['price_minor'] * $quantity;
+            $promoId = null;
+            if ($promoCode !== '') {
+                $promoStmt = $this->db->prepare(
+                    "SELECT promo_code_id, discount_bps, used_count, max_uses
+                     FROM PromoCodes_007
+                     WHERE organizer_id = ? AND code = ? AND is_active = TRUE
+                       AND (event_id IS NULL OR event_id = ?)
+                       AND (starts_at IS NULL OR starts_at <= CURRENT_TIMESTAMP)
+                       AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)
+                     FOR UPDATE"
+                );
+                $promoStmt->execute([$event['organizer_id'], strtoupper($promoCode), $eventId]);
+                $promo = $promoStmt->fetch();
+                if (!$promo) throw new InvalidArgumentException('This promo code is not valid for the event.');
+                if ((int)$promo['used_count'] >= (int)$promo['max_uses']) {
+                    throw new InvalidArgumentException('This promo code has reached its usage limit.');
+                }
+                $discountBps = (int)$promo['discount_bps'];
+                $promoId = (int)$promo['promo_code_id'];
+                $gross = (int)floor(($gross * (10000 - $discountBps)) / 10000);
+            }
             if ($gross < 0 || $gross > 9000000000000) throw new RuntimeException('The ticket total is outside the supported amount range.');
             if ($gross === 0) throw new RuntimeException('Free tickets do not require online payment. Use the free reservation option.');
             $commissionBps = (int)$settings['commission_bps'];
@@ -80,9 +101,9 @@ final class PaymentService
             $reference = 'evt_' . bin2hex(random_bytes(18));
             $idempotency = bin2hex(random_bytes(32));
             $insert = $this->db->prepare("INSERT INTO BookingOrders_007
-                (booking_reference, attendee_id, event_id, organizer_id, gross_minor, commission_bps, commission_minor, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '15 minutes') RETURNING booking_id");
-            $insert->execute([$reference, $attendeeId, $eventId, $event['organizer_id'], $gross, $commissionBps, $commission]);
+                (booking_reference, attendee_id, event_id, organizer_id, promo_code_id, gross_minor, commission_bps, commission_minor, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP + INTERVAL '15 minutes') RETURNING booking_id");
+            $insert->execute([$reference, $attendeeId, $eventId, $event['organizer_id'], $promoId, $gross, $commissionBps, $commission]);
             $bookingId = (int)$insert->fetchColumn();
             $line = $this->db->prepare('INSERT INTO BookingItems_007 (booking_id, ticket_type_id, type_name_snapshot, unit_price_minor, quantity, line_total_minor) VALUES (?, ?, ?, ?, ?, ?)');
             $line->execute([$bookingId, $ticketTypeId, $type['type_name'], $type['price_minor'], $quantity, $gross]);
@@ -231,6 +252,12 @@ final class PaymentService
             $payUpdate->execute([$providerId, $fee, $payment['marketplace_payment_id']]);
             $bookUpdate = $this->db->prepare("UPDATE BookingOrders_007 SET status = 'paid', gateway_fee_minor = ?, organizer_net_minor = gross_minor - commission_minor - ?, paid_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");
             $bookUpdate->execute([$fee, $fee, $booking['booking_id']]);
+            if (!empty($booking['promo_code_id'])) {
+                $this->db->prepare("UPDATE PromoCodes_007
+                    SET used_count = used_count + 1
+                    WHERE promo_code_id = ? AND used_count < max_uses")
+                    ->execute([(int)$booking['promo_code_id']]);
+            }
             $this->syncLegacyTicketPayments((int)$booking['booking_id'], (int)$payment['marketplace_payment_id']);
             $this->queueBookingConfirmation((int)$booking['booking_id']);
             $this->db->commit();

@@ -3,6 +3,7 @@ services:
     name: event-management-system
     runtime: docker
     plan: free
+    healthCheckPath: /health.php
     envVars:
       - key: DB_HOST
         sync: false

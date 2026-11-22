@@ -108,6 +108,9 @@ try {
                 ->execute([$legacyStatus, $refundRow['booking_id']]);
             if ($bookingStatus === 'refunded') $pdo->prepare("UPDATE Tickets_007 SET ticket_status = 'cancelled' WHERE booking_id = ? AND ticket_status IN ('confirmed','booked')")->execute([$refundRow['booking_id']]);
             if ($bookingStatus === 'refunded') $pdo->query('SELECT PromoteWaitlist_007(' . (int)$refundRow['event_id'] . ')');
+            $pdo->prepare("INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
+                VALUES ('refund_processed', ?, ?) ON CONFLICT (idempotency_key) DO NOTHING")
+                ->execute([$refundRow['booking_id'], 'refund-processed-' . (int)$refundRow['booking_id']]);
         } elseif ($refundStatus === 'failed') {
             $restore = $pdo->prepare("UPDATE BookingOrders_007 b SET status = CASE WHEN EXISTS (
                     SELECT 1 FROM Tickets_007 t WHERE t.booking_id = b.booking_id

@@ -1,0 +1,55 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../includes/payments/Money.php';
+
+function assertSameValue(mixed $expected, mixed $actual, string $label): void
+{
+    if ($expected !== $actual) {
+        throw new RuntimeException(
+            $label . ': expected ' . var_export($expected, true)
+            . ', got ' . var_export($actual, true)
+        );
+    }
+}
+
+$tests = 0;
+$run = function (string $label, callable $test) use (&$tests): void {
+    $test();
+    $tests++;
+    fwrite(STDOUT, "PASS: {$label}\n");
+};
+
+$run('GHS to minor units', function (): void {
+    assertSameValue(12550, Money::ghsToMinor('125.50'), '125.50 GHS');
+    assertSameValue(1, Money::ghsToMinor('0.01'), '1 pesewa');
+});
+
+$run('Money commission calculation', function (): void {
+    assertSameValue(100, Money::commission(1000, 1000), '10 percent commission');
+    assertSameValue(0, Money::commission(50, 0), 'zero commission');
+});
+
+$run('Promo code format', function (): void {
+    $valid = preg_match('/\A[A-Z0-9_-]{3,40}\z/', 'GHANA-2026');
+    $invalid = preg_match('/\A[A-Z0-9_-]{3,40}\z/', 'bad code');
+    assertSameValue(1, $valid, 'valid promo code');
+    assertSameValue(0, $invalid, 'invalid promo code');
+});
+
+$run('Database migration includes feature tables', function (): void {
+    $sql = file_get_contents(__DIR__ . '/../database_setup_postgresql.sql');
+    foreach ([
+        'PromoCodes_007',
+        'PrivacyRequests_007',
+        'EventReviews_007',
+        'EventReports_007',
+        'GenerateRecurringEvents_007',
+    ] as $feature) {
+        if (!is_string($sql) || strpos($sql, $feature) === false) {
+            throw new RuntimeException('Migration missing ' . $feature);
+        }
+    }
+});
+
+fwrite(STDOUT, "{$tests} tests passed.\n");

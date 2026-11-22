@@ -174,6 +174,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'max_capacity' => $maxCapacity, 'event_status' => $eventStatus
                 ]);
                 $pdo->commit();
+                $notificationType = $eventStatus === 'cancelled' ? 'event_cancelled' : 'event_updated';
+                $bookingsToNotify = fetchAll(
+                    'SELECT booking_id FROM BookingOrders_007 WHERE event_id = ? AND status IN (\'paid\',\'refund_pending\',\'cancelled\')',
+                    [$eventId]
+                );
+                foreach ($bookingsToNotify as $bookingToNotify) {
+                    executeQuery(
+                        "INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
+                         VALUES (?, ?, ?) ON CONFLICT (idempotency_key) DO NOTHING",
+                        [$notificationType, (int)$bookingToNotify['booking_id'], $notificationType . '-' . (int)$bookingToNotify['booking_id']]
+                    );
+                }
                 $newCoverImagePath = null;
                 
                 // Refresh event data

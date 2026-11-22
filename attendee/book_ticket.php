@@ -208,6 +208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <?php echo csrfTokenField(); ?><input type="hidden" name="event_id" value="<?php echo (int)$eventId; ?>">
                                     <div class="col-md-7"><label for="ticket_type_id" class="form-label">Ticket type</label><select class="form-select" required name="ticket_type_id" id="ticket_type_id"><?php foreach ($marketplaceTypes as $ticketType): ?><option value="<?php echo (int)$ticketType['ticket_type_id']; ?>"><?php echo htmlspecialchars($ticketType['type_name']); ?> — <?php echo formatCurrency(((int)$ticketType['price_minor']) / 100); ?></option><?php endforeach; ?></select></div>
                                     <div class="col-md-3"><label for="quantity" class="form-label">Quantity</label><input class="form-control" type="number" id="quantity" name="quantity" min="1" max="10" value="1" required></div>
+                                    <div class="col-md-7"><label for="promo-code" class="form-label">Promo code</label><input class="form-control" type="text" id="promo-code" name="promo_code" maxlength="40" placeholder="Optional"></div>
                                     <div class="col-md-2"><button class="btn btn-primary w-100">Pay securely</button></div>
                                     <div class="col-12"><small class="text-muted">Checkout is in test mode. The server verifies payment before tickets are issued.</small></div>
                                 </form><?php endif; ?>

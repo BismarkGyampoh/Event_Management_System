@@ -25,6 +25,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             setFlashMessage('success', 'Event report updated.');
         }
+    } elseif (($_POST['action'] ?? '') === 'resolve_privacy_request') {
+        $requestId = (int)($_POST['privacy_request_id'] ?? 0);
+        $status = in_array($_POST['status'] ?? '', ['processing', 'completed', 'rejected'], true)
+            ? $_POST['status'] : '';
+        if ($requestId > 0 && $status !== '') {
+            executeQuery(
+                'UPDATE PrivacyRequests_007 SET status = ?, completed_at = CASE WHEN ? IN (\'completed\',\'rejected\') THEN CURRENT_TIMESTAMP ELSE completed_at END, reviewed_by = ? WHERE privacy_request_id = ?',
+                [$status, $status, (string)getCurrentUserId(), $requestId]
+            );
+            setFlashMessage('success', 'Privacy request updated.');
+        }
     }
 }
 
@@ -86,6 +97,11 @@ try {
          WHERE r.status IN ('open', 'reviewing')
          ORDER BY r.created_at DESC LIMIT 50"
     );
+    $privacyRequests = fetchAll(
+        "SELECT * FROM PrivacyRequests_007
+         WHERE status IN ('open', 'processing')
+         ORDER BY requested_at DESC LIMIT 50"
+    );
 } catch (Exception $e) {
     $revenueByEvent = [];
     $monthlyRevenue = [];
@@ -95,6 +111,7 @@ try {
     $totalTickets = 0;
     $totalEvents = 0;
     $eventReports = [];
+    $privacyRequests = [];
 }
 ?>
 <!DOCTYPE html>
@@ -339,6 +356,23 @@ try {
                                             </form>
                                         </td>
                                     </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        <?php endif; ?>
+                    </div>
+                </section>
+                <section class="card border-0 shadow-sm mt-4">
+                    <div class="card-header bg-white"><h2 class="h5 mb-0">Privacy requests</h2></div>
+                    <div class="card-body table-responsive">
+                        <?php if (!$privacyRequests): ?>
+                            <p class="text-muted mb-0">No open privacy requests.</p>
+                        <?php else: ?>
+                            <table class="table align-middle">
+                                <thead><tr><th>Request</th><th>User</th><th>Status</th><th>Requested</th><th>Action</th></tr></thead>
+                                <tbody>
+                                <?php foreach ($privacyRequests as $request): ?>
+                                    <tr><td><?php echo htmlspecialchars(ucfirst($request['request_type'])); ?></td><td><?php echo htmlspecialchars($request['user_type'] . ' #' . $request['user_id']); ?></td><td><?php echo htmlspecialchars(ucfirst($request['status'])); ?></td><td><?php echo htmlspecialchars($request['requested_at']); ?></td><td><form method="post" class="d-flex gap-2"><?php echo csrfTokenField(); ?><input type="hidden" name="action" value="resolve_privacy_request"><input type="hidden" name="privacy_request_id" value="<?php echo (int)$request['privacy_request_id']; ?>"><select class="form-select form-select-sm" name="status"><option value="processing">Processing</option><option value="completed">Completed</option><option value="rejected">Rejected</option></select><button class="btn btn-sm btn-primary">Save</button></form></td></tr>
                                 <?php endforeach; ?>
                                 </tbody>
                             </table>

@@ -39,6 +39,40 @@ try {
         ORDER BY e.event_date ASC
         LIMIT 3
     ");
+    $recommendedEvents = fetchAll(
+        "SELECT e.*, v.venue_name, v.city,
+                GREATEST(0, e.max_capacity - (
+                    SELECT COUNT(*) FROM Tickets_007 t
+                    WHERE t.event_id = e.event_id
+                      AND t.ticket_status NOT IN ('cancelled','expired')
+                )) AS available_tickets
+         FROM Events_007 e
+         JOIN Venues_007 v ON v.venue_id = e.venue_id
+         JOIN Organizers_007 o ON o.organizer_id = e.organizer_id
+         WHERE e.event_status = 'published'
+           AND e.event_date > CURRENT_TIMESTAMP
+           AND o.approval_status = 'approved'
+           AND NOT EXISTS (
+               SELECT 1 FROM Tickets_007 booked
+               WHERE booked.event_id = e.event_id AND booked.attendee_id = ?
+           )
+         ORDER BY CASE WHEN e.event_category IN (
+             SELECT ef.category
+             FROM (
+                 SELECT e2.event_category AS category
+                 FROM EventFavorites_007 f
+                 JOIN Events_007 e2 ON e2.event_id = f.event_id
+                 WHERE f.attendee_id = ?
+                 UNION
+                 SELECT e3.event_category AS category
+                 FROM Tickets_007 t
+                 JOIN Events_007 e3 ON e3.event_id = t.event_id
+                 WHERE t.attendee_id = ?
+             ) ef
+         ) THEN 0 ELSE 1 END, e.event_date ASC
+         LIMIT 3",
+        [$attendeeId, $attendeeId, $attendeeId]
+    );
     
     // Get statistics
     $stats = [
@@ -58,6 +92,7 @@ try {
 } catch (Exception $e) {
     $myBookings = [];
     $upcomingEvents = [];
+    $recommendedEvents = [];
     $stats = ['total_bookings' => 0, 'upcoming' => 0, 'completed' => 0, 'loyalty_points' => 0];
 }
 ?>

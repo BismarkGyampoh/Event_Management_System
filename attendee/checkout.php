@@ -13,7 +13,8 @@ try {
     if (!$attendee) throw new RuntimeException('Attendee account could not be found.');
     $result = (new PaymentService(getDbConnection()))->startCheckout(
         (int)getCurrentUserId(), (int)($_POST['event_id'] ?? 0), (int)($_POST['ticket_type_id'] ?? 0),
-        (int)($_POST['quantity'] ?? 0), $attendee['email'], getBaseUrl() . 'attendee/payment_result.php'
+        (int)($_POST['quantity'] ?? 0), $attendee['email'], getBaseUrl() . 'attendee/payment_result.php',
+        trim((string)($_POST['promo_code'] ?? ''))
     );
     header('Location: ' . $result['authorization_url'], true, 303);
     exit;
