@@ -11,6 +11,23 @@ requireRole(['admin']);
 
 $pageTitle = 'Reports - Admin Dashboard';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!validateCsrfToken()) {
+        setFlashMessage('danger', 'Invalid form submission.');
+    } elseif (($_POST['action'] ?? '') === 'resolve_event_report') {
+        $reportId = (int)($_POST['report_id'] ?? 0);
+        $status = in_array($_POST['status'] ?? '', ['reviewing', 'resolved', 'dismissed'], true)
+            ? $_POST['status'] : '';
+        if ($reportId > 0 && $status !== '') {
+            executeQuery(
+                'UPDATE EventReports_007 SET status = ?, reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ? WHERE report_id = ?',
+                [$status, (int)getCurrentUserId(), $reportId]
+            );
+            setFlashMessage('success', 'Event report updated.');
+        }
+    }
+}
+
 // Get report data
 try {
     // Revenue by event
@@ -63,6 +80,12 @@ try {
     $totalRevenue = fetchOne("SELECT COALESCE(SUM(amount), 0) as total FROM Payments_007 WHERE payment_status = 'completed'")['total'] ?? 0;
     $totalTickets = fetchOne("SELECT COUNT(*) as count FROM Tickets_007 WHERE ticket_status NOT IN ('cancelled', 'expired')")['count'] ?? 0;
     $totalEvents = fetchOne("SELECT COUNT(*) as count FROM Events_007")['count'] ?? 0;
+    $eventReports = fetchAll(
+        "SELECT r.*, e.event_name
+         FROM EventReports_007 r JOIN Events_007 e ON e.event_id = r.event_id
+         WHERE r.status IN ('open', 'reviewing')
+         ORDER BY r.created_at DESC LIMIT 50"
+    );
 } catch (Exception $e) {
     $revenueByEvent = [];
     $monthlyRevenue = [];
@@ -71,6 +94,7 @@ try {
     $totalRevenue = 0;
     $totalTickets = 0;
     $totalEvents = 0;
+    $eventReports = [];
 }
 ?>
 <!DOCTYPE html>
@@ -285,6 +309,42 @@ try {
                         </div>
                     </div>
                 </div>
+                <section class="card border-0 shadow-sm mt-4">
+                    <div class="card-header bg-white"><h2 class="h5 mb-0">Open event reports</h2></div>
+                    <div class="card-body table-responsive">
+                        <?php displayFlashMessages(); ?>
+                        <?php if (!$eventReports): ?>
+                            <p class="text-muted mb-0">No open event reports.</p>
+                        <?php else: ?>
+                            <table class="table align-middle">
+                                <thead><tr><th>Event</th><th>Reason</th><th>Details</th><th>Status</th><th>Action</th></tr></thead>
+                                <tbody>
+                                <?php foreach ($eventReports as $report): ?>
+                                    <tr>
+                                        <td><?php echo htmlspecialchars($report['event_name']); ?></td>
+                                        <td><?php echo htmlspecialchars(ucfirst($report['reason'])); ?></td>
+                                        <td><?php echo htmlspecialchars($report['details'] ?: '—'); ?></td>
+                                        <td><?php echo htmlspecialchars(ucfirst($report['status'])); ?></td>
+                                        <td>
+                                            <form method="post" class="d-flex gap-2">
+                                                <?php echo csrfTokenField(); ?>
+                                                <input type="hidden" name="action" value="resolve_event_report">
+                                                <input type="hidden" name="report_id" value="<?php echo (int)$report['report_id']; ?>">
+                                                <select class="form-select form-select-sm" name="status" aria-label="Report status">
+                                                    <option value="reviewing">Reviewing</option>
+                                                    <option value="resolved">Resolved</option>
+                                                    <option value="dismissed">Dismissed</option>
+                                                </select>
+                                                <button class="btn btn-sm btn-primary">Save</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        <?php endif; ?>
+                    </div>
+                </section>
             </main>
         </div>
     </div>

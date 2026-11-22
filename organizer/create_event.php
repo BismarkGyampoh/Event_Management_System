@@ -29,6 +29,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $venueCapacity = filter_var($_POST['venue_capacity'] ?? null, FILTER_VALIDATE_INT);
         $eventDateRaw = $_POST['event_date'] ?? '';
         $endDateRaw = $_POST['end_date'] ?? '';
+        $recurrenceRule = in_array($_POST['recurrence_rule'] ?? '', ['daily', 'weekly', 'monthly'], true)
+            ? $_POST['recurrence_rule']
+            : null;
+        $recurrenceEndRaw = sanitize($_POST['recurrence_end'] ?? '');
+        $recurrenceEnd = $recurrenceEndRaw !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d', $recurrenceEndRaw) : null;
+        $recurrenceEndDate = $recurrenceEnd ? $recurrenceEnd->format('Y-m-d') : null;
         $ticketPriceRaw = trim((string)($_POST['ticket_price'] ?? ''));
         $ticketPrice = filter_var($ticketPriceRaw, FILTER_VALIDATE_FLOAT);
         $maxCapacity = filter_var($_POST['max_capacity'] ?? null, FILTER_VALIDATE_INT);
@@ -63,6 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($endDate !== null && $endDate <= $eventDate) {
             $message = 'The end date and time must be after the start date and time.';
             $messageType = 'danger';
+        } elseif ($recurrenceRule !== null && ($recurrenceEndDate === null || $recurrenceEndDate < substr($eventDate, 0, 10))) {
+            $message = 'Recurring events require a recurrence end date on or after the start date.';
+            $messageType = 'danger';
         } elseif (!preg_match('/\A(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?\z/', $ticketPriceRaw)
             || $ticketPrice === false || $ticketPrice < 0) {
             $message = 'Enter a nonnegative ticket price with no more than two decimal places.';
@@ -96,8 +105,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $insertVenue->execute([$venueName, $venueAddress, $venueCity, $venueCapacity]);
                 $venueId = (int)$insertVenue->fetchColumn();
                 $sql = "INSERT INTO Events_007 
-                        (organizer_id, venue_id, event_name, event_description, event_category, cover_image_path, event_date, end_date, ticket_price, max_capacity, event_status) 
-                        VALUES (:organizer_id, :venue_id, :event_name, :event_description, :event_category, :cover_image_path, :event_date, :end_date, :ticket_price, :max_capacity, :event_status)
+                        (organizer_id, venue_id, event_name, event_description, event_category, cover_image_path, event_date, end_date, ticket_price, max_capacity, event_status, recurrence_rule, recurrence_end) 
+                        VALUES (:organizer_id, :venue_id, :event_name, :event_description, :event_category, :cover_image_path, :event_date, :end_date, :ticket_price, :max_capacity, :event_status, :recurrence_rule, :recurrence_end)
                         RETURNING event_id";
                 $stmt = getDbConnection()->prepare($sql);
                 $stmt->execute([
@@ -111,7 +120,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':end_date' => $endDate,
                     ':ticket_price' => $ticketPrice,
                     ':max_capacity' => $maxCapacity,
-                    ':event_status' => $eventStatus
+                    ':event_status' => $eventStatus,
+                    ':recurrence_rule' => $recurrenceRule,
+                    ':recurrence_end' => $recurrenceEndDate
                 ]);
                 
                 $newEventId = $stmt->fetchColumn();
@@ -304,6 +315,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             <input id="event-end" type="datetime-local" class="form-control" name="end_date" 
                                                    step="60"
                                                    value="<?php echo htmlspecialchars($_POST['end_date'] ?? ''); ?>">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label" for="recurrence-rule">Repeat schedule</label>
+                                            <select id="recurrence-rule" class="form-select" name="recurrence_rule">
+                                                <option value="">Does not repeat</option>
+                                                <option value="daily" <?php echo (($_POST['recurrence_rule'] ?? '') === 'daily') ? 'selected' : ''; ?>>Daily</option>
+                                                <option value="weekly" <?php echo (($_POST['recurrence_rule'] ?? '') === 'weekly') ? 'selected' : ''; ?>>Weekly</option>
+                                                <option value="monthly" <?php echo (($_POST['recurrence_rule'] ?? '') === 'monthly') ? 'selected' : ''; ?>>Monthly</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label" for="recurrence-end">Repeat until</label>
+                                            <input id="recurrence-end" type="date" class="form-control" name="recurrence_end"
+                                                   value="<?php echo htmlspecialchars($_POST['recurrence_end'] ?? ''); ?>">
                                         </div>
                                     </div>
                                     

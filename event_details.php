@@ -9,6 +9,77 @@ $event = fetchOne("SELECT e.*, o.full_name AS organizer_name, o.company_name, v.
     JOIN Venues_007 v ON v.venue_id = e.venue_id WHERE e.event_id = ? AND e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP AND o.approval_status = 'approved'", [$eventId]);
 if (!$event) { http_response_code(404); exit('This event is not available.'); }
 
+$isFavorite = false;
+$canReview = false;
+$message = '';
+$messageType = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isLoggedIn() && hasRole('attendee')) {
+    $attendeeId = (int)getCurrentUserId();
+    if (!validateCsrfToken()) {
+        $message = 'Invalid form submission.';
+        $messageType = 'danger';
+    } else {
+        $action = (string)($_POST['action'] ?? '');
+        try {
+            if ($action === 'favorite') {
+                $exists = fetchOne(
+                    'SELECT 1 FROM EventFavorites_007 WHERE attendee_id = ? AND event_id = ?',
+                    [$attendeeId, $eventId]
+                );
+                if ($exists) {
+                    executeQuery(
+                        'DELETE FROM EventFavorites_007 WHERE attendee_id = ? AND event_id = ?',
+                        [$attendeeId, $eventId]
+                    );
+                    $message = 'Removed from your favorites.';
+                } else {
+                    executeQuery(
+                        'INSERT INTO EventFavorites_007 (attendee_id, event_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+                        [$attendeeId, $eventId]
+                    );
+                    $message = 'Saved to your favorites.';
+                }
+                $messageType = 'success';
+            } elseif ($action === 'review') {
+                $rating = filter_var($_POST['rating'] ?? null, FILTER_VALIDATE_INT);
+                $reviewText = sanitize($_POST['review_text'] ?? '');
+                $eligible = fetchOne(
+                    "SELECT 1 FROM Tickets_007 WHERE event_id = ? AND attendee_id = ? AND ticket_status IN ('checked_in', 'used') LIMIT 1",
+                    [$eventId, $attendeeId]
+                );
+                if (!$eligible || $rating === false || $rating < 1 || $rating > 5) {
+                    throw new RuntimeException('Only attendees who attended this event can submit a 1–5 star review.');
+                }
+                executeQuery(
+                    "INSERT INTO EventReviews_007 (event_id, attendee_id, rating, review_text)
+                     VALUES (?, ?, ?, ?) ON CONFLICT (event_id, attendee_id)
+                     DO UPDATE SET rating = EXCLUDED.rating, review_text = EXCLUDED.review_text, updated_at = CURRENT_TIMESTAMP",
+                    [$eventId, $attendeeId, $rating, $reviewText !== '' ? $reviewText : null]
+                );
+                $message = 'Your review was saved.';
+                $messageType = 'success';
+            } elseif ($action === 'report') {
+                $reason = (string)($_POST['reason'] ?? '');
+                $details = sanitize($_POST['details'] ?? '');
+                $allowedReasons = ['misleading', 'fraud', 'unsafe', 'copyright', 'inappropriate', 'other'];
+                if (!in_array($reason, $allowedReasons, true)) {
+                    throw new RuntimeException('Choose a valid report reason.');
+                }
+                executeQuery(
+                    'INSERT INTO EventReports_007 (event_id, attendee_id, reason, details) VALUES (?, ?, ?, ?)',
+                    [$eventId, $attendeeId, $reason, $details !== '' ? $details : null]
+                );
+                $message = 'Thank you. This event was sent for administrator review.';
+                $messageType = 'success';
+            }
+        } catch (Throwable $e) {
+            $message = $e instanceof RuntimeException ? $e->getMessage() : 'We could not save your action.';
+            $messageType = 'danger';
+        }
+    }
+}
+
 $event['available_tickets'] = 0;
 try {
     $available = fetchOne("SELECT GREATEST(0, ? -
@@ -57,6 +128,35 @@ try {
 } catch (Throwable $e) {
     $relatedEvents = [];
 }
+$reviewSummary = ['review_count' => 0, 'average_rating' => 0];
+$reviews = [];
+try {
+    $reviewSummary = fetchOne(
+        'SELECT COUNT(*) AS review_count, COALESCE(AVG(rating), 0) AS average_rating
+         FROM EventReviews_007 WHERE event_id = ?',
+        [$eventId]
+    );
+    $reviews = fetchAll(
+        'SELECT r.rating, r.review_text, r.created_at, r.updated_at, a.full_name
+         FROM EventReviews_007 r JOIN Attendees_007 a ON a.attendee_id = r.attendee_id
+         WHERE r.event_id = ? ORDER BY r.updated_at DESC LIMIT 10',
+        [$eventId]
+    );
+    if (isLoggedIn() && hasRole('attendee')) {
+        $attendeeId = (int)getCurrentUserId();
+        $isFavorite = (bool)fetchOne(
+            'SELECT 1 AS saved FROM EventFavorites_007 WHERE attendee_id = ? AND event_id = ?',
+            [$attendeeId, $eventId]
+        );
+        $canReview = (bool)fetchOne(
+            "SELECT 1 AS eligible FROM Tickets_007
+             WHERE event_id = ? AND attendee_id = ? AND ticket_status IN ('checked_in', 'used') LIMIT 1",
+            [$eventId, $attendeeId]
+        );
+    }
+} catch (Throwable $e) {
+    // Engagement tables may not be migrated yet; core event details remain available.
+}
 $pageTitle = $event['event_name'] . ' | EventMS';
 $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null);
 ?>
@@ -74,6 +174,7 @@ $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ??
 <main id="main-content" class="event-details-page">
     <div class="container py-4 py-lg-5">
         <a class="event-back-link" href="browse_events.php"><i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Back to explore</a>
+        <?php if ($message): ?><div class="alert alert-<?php echo $messageType; ?> mt-3"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
         <div class="event-detail-hero mt-3">
             <img src="<?php echo htmlspecialchars($eventImage); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'this event'); ?>" width="1200" height="800" fetchpriority="high">
             <div class="event-detail-image-overlay"></div>
@@ -107,6 +208,69 @@ $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ??
                 </div>
             </aside>
         </div>
+        <section class="event-detail-section mt-5" aria-labelledby="event-feedback-heading">
+            <p class="section-eyebrow">Community feedback</p>
+            <h2 id="event-feedback-heading">Reviews and ratings</h2>
+            <p class="text-muted">
+                <?php echo number_format((float)$reviewSummary['average_rating'], 1); ?> / 5
+                (<?php echo (int)$reviewSummary['review_count']; ?> review<?php echo (int)$reviewSummary['review_count'] === 1 ? '' : 's'; ?>)
+            </p>
+            <?php if (isLoggedIn() && hasRole('attendee')): ?>
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <form method="post">
+                        <?php echo csrfTokenField(); ?>
+                        <input type="hidden" name="action" value="favorite">
+                        <button class="btn btn-outline-primary" type="submit">
+                            <?php echo $isFavorite ? 'Remove from favorites' : 'Save to favorites'; ?>
+                        </button>
+                    </form>
+                    <form method="post" class="d-flex gap-2">
+                        <?php echo csrfTokenField(); ?>
+                        <input type="hidden" name="action" value="report">
+                        <label class="visually-hidden" for="report-reason">Report reason</label>
+                        <select id="report-reason" class="form-select" name="reason" required>
+                            <option value="">Report event</option>
+                            <option value="misleading">Misleading</option>
+                            <option value="fraud">Possible fraud</option>
+                            <option value="unsafe">Safety concern</option>
+                            <option value="copyright">Copyright</option>
+                            <option value="inappropriate">Inappropriate</option>
+                            <option value="other">Other</option>
+                        </select>
+                        <button class="btn btn-outline-danger" type="submit">Submit</button>
+                    </form>
+                </div>
+                <?php if ($canReview): ?>
+                    <form method="post" class="card card-body mb-4">
+                        <?php echo csrfTokenField(); ?>
+                        <input type="hidden" name="action" value="review">
+                        <label class="form-label" for="review-rating">Your rating</label>
+                        <select id="review-rating" class="form-select mb-3" name="rating" required>
+                            <option value="">Choose 1–5 stars</option>
+                            <?php for ($rating = 5; $rating >= 1; $rating--): ?>
+                                <option value="<?php echo $rating; ?>"><?php echo $rating; ?> star<?php echo $rating === 1 ? '' : 's'; ?></option>
+                            <?php endfor; ?>
+                        </select>
+                        <label class="form-label" for="review-text">Review</label>
+                        <textarea id="review-text" class="form-control mb-3" name="review_text" maxlength="1000" rows="3" placeholder="Share your experience"></textarea>
+                        <button class="btn btn-primary" type="submit">Post review</button>
+                    </form>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php if ($reviews): ?>
+                <div class="d-grid gap-3">
+                    <?php foreach ($reviews as $review): ?>
+                        <article class="card card-body">
+                            <strong><?php echo htmlspecialchars($review['full_name']); ?></strong>
+                            <span class="text-warning"><?php echo str_repeat('★', (int)$review['rating']); ?><span class="text-muted"><?php echo str_repeat('☆', 5 - (int)$review['rating']); ?></span></span>
+                            <?php if (!empty($review['review_text'])): ?><p class="mb-0 mt-2"><?php echo nl2br(htmlspecialchars($review['review_text'])); ?></p><?php endif; ?>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <p class="text-muted mb-0">No reviews yet.</p>
+            <?php endif; ?>
+        </section>
         <?php if ($relatedEvents): ?>
         <section class="related-events-section" aria-labelledby="related-events-heading">
             <div class="home-section-heading">
