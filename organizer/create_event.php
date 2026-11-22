@@ -15,13 +15,6 @@ $organizerId = getCurrentUserId();
 $message = '';
 $messageType = '';
 
-// Get venues for dropdown
-try {
-    $venues = fetchAll("SELECT * FROM Venues_007 ORDER BY venue_name");
-} catch (Exception $e) {
-    $venues = [];
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken()) {
         $message = 'Invalid form submission.';
@@ -30,7 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $eventName = sanitize($_POST['event_name'] ?? '');
         $eventDescription = sanitize($_POST['event_description'] ?? '');
         $eventCategory = $_POST['event_category'] ?? 'Other';
-        $venueId = (int)($_POST['venue_id'] ?? 0);
+        $venueName = sanitize($_POST['venue_name'] ?? '');
+        $venueAddress = sanitize($_POST['venue_address'] ?? '');
+        $venueCity = sanitize($_POST['venue_city'] ?? '');
+        $venueCapacity = filter_var($_POST['venue_capacity'] ?? null, FILTER_VALIDATE_INT);
         $eventDateRaw = $_POST['event_date'] ?? '';
         $endDateRaw = $_POST['end_date'] ?? '';
         $ticketPriceRaw = trim((string)($_POST['ticket_price'] ?? ''));
@@ -40,17 +36,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($approvalStatus === 'pending') $eventStatus = 'draft';
         $eventDate = parseEventDateTime($eventDateRaw);
         $endDate = $endDateRaw === '' ? null : parseEventDateTime($endDateRaw);
-        $venue = $venueId > 0 ? fetchOne('SELECT capacity FROM Venues_007 WHERE venue_id = :venue_id', [':venue_id' => $venueId]) : null;
+        $venue = $venueName !== '' && $venueAddress !== '' && $venueCity !== ''
+            && $venueCapacity !== false && $venueCapacity > 0
+            ? ['capacity' => $venueCapacity]
+            : null;
 
-        if ($eventName === '' || !in_array($eventCategory, getEventCategories(), true)
-            || $eventDate === null || ($endDateRaw !== '' && $endDate === null)
-            || ($endDate !== null && $endDate < $eventDate) || !$venue
-            || !preg_match('/\A(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?\z/', $ticketPriceRaw)
-            || $ticketPrice === false || $ticketPrice < 0
-            || $maxCapacity === false || $maxCapacity < 1 || $maxCapacity > (int)$venue['capacity']
-            || !in_array($eventStatus, ['draft', 'published'], true)
-            || ($eventStatus === 'published' && $eventDate <= date('Y-m-d H:i:s'))) {
-            $message = 'Enter a valid future start time, optional end time after it, a nonnegative price, and capacity within the venue limit.';
+        $ghanaNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Accra')))->format('Y-m-d H:i:s');
+        if ($eventName === '') {
+            $message = 'Enter an event name.';
+            $messageType = 'danger';
+        } elseif (!in_array($eventCategory, getEventCategories(), true)) {
+            $message = 'Choose a valid event category.';
+            $messageType = 'danger';
+        } elseif (!$venue) {
+            $message = 'Choose a valid venue.';
+            $messageType = 'danger';
+        } elseif ($eventDate === null) {
+            $message = 'Enter a valid start date and time.';
+            $messageType = 'danger';
+        } elseif ($eventStatus === 'published' && $eventDate <= $ghanaNow) {
+            $message = 'For a published event, the start date and time must be in the future.';
+            $messageType = 'danger';
+        } elseif ($endDateRaw !== '' && $endDate === null) {
+            $message = 'Enter a valid end date and time, or leave it blank.';
+            $messageType = 'danger';
+        } elseif ($endDate !== null && $endDate <= $eventDate) {
+            $message = 'The end date and time must be after the start date and time.';
+            $messageType = 'danger';
+        } elseif (!preg_match('/\A(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?\z/', $ticketPriceRaw)
+            || $ticketPrice === false || $ticketPrice < 0) {
+            $message = 'Enter a nonnegative ticket price with no more than two decimal places.';
+            $messageType = 'danger';
+        } elseif ($maxCapacity === false || $maxCapacity < 1) {
+            $message = 'Enter an event capacity of at least 1.';
+            $messageType = 'danger';
+        } elseif ($maxCapacity > (int)$venue['capacity']) {
+            $message = 'Event capacity cannot exceed the selected venue limit of ' . (int)$venue['capacity'] . '.';
+            $messageType = 'danger';
+        } elseif (!in_array($eventStatus, ['draft', 'published'], true)) {
+            $message = 'Choose a valid publication status.';
             $messageType = 'danger';
         } else {
             $pdo = getDbConnection();
@@ -65,6 +89,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 if ($writeApprovalStatus === 'pending') $eventStatus = 'draft';
                 $coverImagePath = saveEventCoverUpload($_FILES['cover_image'] ?? null);
+                $insertVenue = $pdo->prepare(
+                    'INSERT INTO Venues_007 (venue_name, address, city, capacity)
+                     VALUES (?, ?, ?, ?) RETURNING venue_id'
+                );
+                $insertVenue->execute([$venueName, $venueAddress, $venueCity, $venueCapacity]);
+                $venueId = (int)$insertVenue->fetchColumn();
                 $sql = "INSERT INTO Events_007 
                         (organizer_id, venue_id, event_name, event_description, event_category, cover_image_path, event_date, end_date, ticket_price, max_capacity, event_status) 
                         VALUES (:organizer_id, :venue_id, :event_name, :event_description, :event_category, :cover_image_path, :event_date, :end_date, :ticket_price, :max_capacity, :event_status)
@@ -150,6 +180,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <i class="fas fa-ticket-alt me-2"></i>Bookings
                             </a>
                         </li>
+                        <li class="nav-item"><a class="nav-link" href="check_in.php"><i class="fas fa-qrcode me-2"></i>Scan Entry</a></li>
+                        <li class="nav-item"><a class="nav-link" href="payment_account.php"><i class="fas fa-university me-2"></i>Settlement account</a></li>
+                        <li class="nav-item"><a class="nav-link" href="transactions.php"><i class="fas fa-receipt me-2"></i>Transactions</a></li>
                         <li class="nav-item">
                             <a class="nav-link" href="profile.php">
                                 <i class="fas fa-user me-2"></i>Profile
@@ -224,17 +257,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <div class="form-section-heading"><span>03</span><div><strong>When and where</strong><small>Set the venue and event schedule.</small></div></div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-md-6">
-                                            <label class="form-label" for="event-venue">Venue *</label>
-                                            <select id="event-venue" class="form-select" name="venue_id" required>
-                                                <option value="">Select a venue</option>
-                                                <?php foreach ($venues as $venue): ?>
-                                                    <option value="<?php echo $venue['venue_id']; ?>" 
-                                                            <?php echo (($_POST['venue_id'] ?? '') == $venue['venue_id']) ? 'selected' : ''; ?>>
-                                                        <?php echo htmlspecialchars($venue['venue_name']); ?> 
-                                                        (<?php echo htmlspecialchars($venue['city']); ?> - Capacity: <?php echo $venue['capacity']; ?>)
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
+                                            <label class="form-label" for="venue-name">Venue name *</label>
+                                            <input id="venue-name" type="text" class="form-control" name="venue_name" required
+                                                   placeholder="Enter the venue name"
+                                                   value="<?php echo htmlspecialchars($_POST['venue_name'] ?? ''); ?>">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label" for="venue-address">Venue address *</label>
+                                            <input id="venue-address" type="text" class="form-control" name="venue_address" required
+                                                   placeholder="Street or landmark"
+                                                   value="<?php echo htmlspecialchars($_POST['venue_address'] ?? ''); ?>">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label" for="venue-city">City / Town *</label>
+                                            <input id="venue-city" type="text" class="form-control" name="venue_city" required
+                                                   placeholder="e.g. Accra"
+                                                   value="<?php echo htmlspecialchars($_POST['venue_city'] ?? ''); ?>">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label" for="venue-capacity">Venue capacity *</label>
+                                            <input id="venue-capacity" type="number" class="form-control" name="venue_capacity" required
+                                                   min="1" placeholder="500"
+                                                   value="<?php echo htmlspecialchars($_POST['venue_capacity'] ?? ''); ?>">
                                         </div>
                                         
                                         <div class="col-md-6">
@@ -251,12 +295,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         <div class="col-md-6">
                                             <label class="form-label" for="event-start">Start date and time *</label>
                                             <input id="event-start" type="datetime-local" class="form-control" name="event_date" required 
+                                                   min="<?php echo date('Y-m-d\TH:i'); ?>" step="60"
                                                    value="<?php echo htmlspecialchars($_POST['event_date'] ?? ''); ?>">
                                         </div>
                                         
                                         <div class="col-md-6">
                                             <label class="form-label" for="event-end">End date and time</label>
                                             <input id="event-end" type="datetime-local" class="form-control" name="end_date" 
+                                                   step="60"
                                                    value="<?php echo htmlspecialchars($_POST['end_date'] ?? ''); ?>">
                                         </div>
                                     </div>
@@ -309,24 +355,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         <div class="card border-0 shadow-sm mt-3">
                             <div class="card-header bg-white">
-                                <h5 class="mb-0"><i class="fas fa-building me-2"></i>Available Venues</h5>
+                                <h5 class="mb-0"><i class="fas fa-building me-2"></i>Venue details</h5>
                             </div>
                             <div class="card-body">
-                                <?php if (empty($venues)): ?>
-                                    <p class="text-muted">No venues available.</p>
-                                <?php else: ?>
-                                    <div class="list-group list-group-flush">
-                                        <?php foreach ($venues as $venue): ?>
-                                            <div class="list-group-item px-0">
-                                                <strong><?php echo htmlspecialchars($venue['venue_name']); ?></strong>
-                                                <br><small class="text-muted">
-                                                    <?php echo htmlspecialchars($venue['city']); ?> | 
-                                                    Capacity: <?php echo number_format($venue['capacity']); ?>
-                                                </small>
-                                            </div>
-                                        <?php endforeach; ?>
-                                    </div>
-                                <?php endif; ?>
+                                <p class="text-muted mb-0">Enter the exact venue name, address, city or town, and maximum attendance. Event capacity cannot exceed the venue capacity.</p>
                             </div>
                         </div>
                     </div>
