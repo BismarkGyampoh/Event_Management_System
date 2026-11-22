@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', function () {
   replaceLegacyIcons();
   initializeEventImageFallbacks();
   initializeCoverPreviews();
+  initializeEventDateFields();
   document.querySelectorAll('.btn-close:not([aria-label])').forEach(function (button) { button.setAttribute('aria-label', 'Close'); });
   document.querySelectorAll('.modal').forEach(function (modal) { modal.setAttribute('aria-hidden', 'true'); });
   var menuButton = document.querySelector('.menu-toggle');
@@ -164,6 +165,26 @@ document.addEventListener('DOMContentLoaded', function () {
     revealItems.forEach(function (item) { item.classList.add('reveal'); observer.observe(item); });
   }
 });
+
+function initializeEventDateFields() {
+  var startFields = document.querySelectorAll('input[name="event_date"]');
+  startFields.forEach(function (start) {
+    var form = start.closest('form');
+    var end = form ? form.querySelector('input[name="end_date"]') : null;
+    if (!end) return;
+
+    function syncEndMinimum() {
+      if (!start.value) {
+        end.removeAttribute('min');
+        return;
+      }
+      end.min = start.value;
+    }
+
+    start.addEventListener('change', syncEndMinimum);
+    syncEndMinimum();
+  });
+}
 
 function initializeEventImageFallbacks() {
   var brandLink = document.querySelector('.wordmark');

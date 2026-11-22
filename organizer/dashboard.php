@@ -205,6 +205,7 @@ try {
                                 <i class="fas fa-plus-circle me-2"></i>Create Event
                             </a>
                         </li>
+                        <li class="nav-item"><a class="nav-link" href="check_in.php"><i class="fas fa-qrcode me-2"></i>Scan Entry</a></li>
                         <?php if ($approvalStatus === 'approved'): ?>
                         <li class="nav-item">
                             <a class="nav-link" href="view_booking.php">

@@ -232,6 +232,8 @@ if ($selectedEventId > 0) {
                                 <i class="fas fa-qrcode me-2"></i>Scan Entry
                             </a>
                         </li>
+                        <li class="nav-item"><a class="nav-link" href="payment_account.php"><i class="fas fa-university me-2"></i>Settlement account</a></li>
+                        <li class="nav-item"><a class="nav-link" href="transactions.php"><i class="fas fa-receipt me-2"></i>Transactions</a></li>
                         <li class="nav-item">
                             <a class="nav-link" href="profile.php">
                                 <i class="fas fa-user me-2"></i>Profile
