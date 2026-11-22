@@ -109,21 +109,30 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
         }
     }
 
+    $ghanaEventImages = [
+        'Homowo_festival_in_Accra_2024_01.jpg',
+        'Homowo_festival_in_Accra_2024_02.jpg',
+        'Homowo_festival_in_Accra_2024_25.jpg',
+        'Homowo_festival_in_Accra_2024_26.jpg',
+        'A_picture_From_The_Damba_Festival_2021.jpg',
+        'Concert_in_Accra,_Alliance_Francaise.jpg',
+    ];
     $categoryImages = [
-        'Arts & Culture' => ['FtEOLEdIMa8', 'R9FDgu_2Naw', '6gkiSJ5zKPY'],
-        'Community' => ['FtEOLEdIMa8', 'WcaGmLNdPOI', '0CvAabxAcho'],
-        'Food & Drink' => ['WcaGmLNdPOI', '0CvAabxAcho', '5YdLNHzwux4'],
-        'Health & Wellness' => ['y9zTIFl17mk', '5YdLNHzwux4', 'FtEOLEdIMa8'],
-        'Learning' => ['6gkiSJ5zKPY', '5YdLNHzwux4', 'WcaGmLNdPOI'],
-        'Music' => ['FtEOLEdIMa8', 'D2Mcv1JN8k', 'R9FDgu_2Naw'],
-        'Nightlife' => ['D2Mcv1JN8k', 'FtEOLEdIMa8', 'R9FDgu_2Naw'],
-        'Sports' => ['D2Mcv1JN8k', 'FtEOLEdIMa8', '5YdLNHzwux4'],
-        'Technology' => ['5YdLNHzwux4', '6gkiSJ5zKPY', 'WcaGmLNdPOI'],
-        'Other' => ['tq23GFNPM2U', 'y9zTIFl17mk', '0CvAabxAcho'],
+        'Arts & Culture' => ['A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_01.jpg', 'Homowo_festival_in_Accra_2024_25.jpg'],
+        'Community' => ['Homowo_festival_in_Accra_2024_02.jpg', 'Homowo_festival_in_Accra_2024_26.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg'],
+        'Food & Drink' => ['Homowo_festival_in_Accra_2024_25.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_01.jpg'],
+        'Health & Wellness' => ['Homowo_festival_in_Accra_2024_01.jpg', 'Homowo_festival_in_Accra_2024_26.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg'],
+        'Learning' => ['A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_02.jpg', 'Homowo_festival_in_Accra_2024_25.jpg'],
+        'Music' => ['Concert_in_Accra,_Alliance_Francaise.jpg', 'Homowo_festival_in_Accra_2024_01.jpg', 'Homowo_festival_in_Accra_2024_02.jpg'],
+        'Nightlife' => ['Concert_in_Accra,_Alliance_Francaise.jpg', 'Homowo_festival_in_Accra_2024_25.jpg', 'Homowo_festival_in_Accra_2024_26.jpg'],
+        'Sports' => ['Homowo_festival_in_Accra_2024_02.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_26.jpg'],
+        'Technology' => ['Concert_in_Accra,_Alliance_Francaise.jpg', 'Homowo_festival_in_Accra_2024_25.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg'],
+        'Other' => $ghanaEventImages,
     ];
     $imagePool = $categoryImages[$category] ?? array_merge(...array_values($categoryImages));
     $image = $imagePool[abs((int)$eventId) % count($imagePool)];
-    return 'https://unsplash.com/photos/' . $image . '/download?force=true&w=1200&q=84';
+    return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/'
+        . rawurlencode($image) . '?width=1200';
 }
 
 /** Choose a distinct photographic fallback for each card on the current page. */
