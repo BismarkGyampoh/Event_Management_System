@@ -68,11 +68,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && $venueCapacity !== false && $venueCapacity > 0
             ? ['capacity' => $venueCapacity]
             : null;
+        $coverFile = $_FILES['cover_image'] ?? null;
+        $coverProvided = is_array($coverFile)
+            && ($coverFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
+            && is_string($coverFile['tmp_name'] ?? null)
+            && $coverFile['tmp_name'] !== '';
+        $coverMissing = empty($event['cover_image_path']) && !$coverProvided;
         $ticketsSold = fetchOne("SELECT COUNT(*) AS count FROM Tickets_007 WHERE event_id = :event_id AND ticket_status NOT IN ('cancelled', 'expired')", [':event_id' => $eventId]);
         $currentStatusAllowsPast = in_array($eventStatus, ['completed', 'cancelled'], true);
         $ghanaNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Accra')))->format('Y-m-d H:i:s');
 
         if ($eventName === '' || !in_array($eventCategory, getEventCategories(), true)
+            || $coverMissing
             || $eventDate === null || ($endDateRaw !== '' && $endDate === null)
             || ($endDate !== null && $endDate <= $eventDate) || !$venue
             || ($recurrenceRule !== null && ($recurrenceEndDate === null || $recurrenceEndDate < substr($eventDate, 0, 10)))
@@ -309,9 +316,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             </select>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label" for="eventCover">Change cover photo</label>
-                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview">
-                                            <small class="text-muted">JPEG, PNG, or WebP, up to 5 MB.</small>
+                                            <label class="form-label" for="eventCover"><?php echo empty($event['cover_image_path']) ? 'Event cover photo *' : 'Change cover photo'; ?></label>
+                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview" <?php echo empty($event['cover_image_path']) ? 'required' : ''; ?>>
+                                            <small class="text-muted">Upload a real photo of this event. JPEG, PNG, or WebP, up to 5 MB.</small>
                                             <figure class="cover-image-preview" id="event-cover-preview" <?php echo empty($event['cover_image_path']) ? 'hidden' : ''; ?>>
                                                 <img src="<?php echo htmlspecialchars(getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="Current event cover photo" data-event-image>
                                                 <figcaption>Current cover photo. Selecting a new image will replace this preview.</figcaption>

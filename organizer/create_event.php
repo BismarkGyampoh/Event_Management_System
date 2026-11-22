@@ -46,10 +46,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && $venueCapacity !== false && $venueCapacity > 0
             ? ['capacity' => $venueCapacity]
             : null;
+        $coverFile = $_FILES['cover_image'] ?? null;
+        $coverProvided = is_array($coverFile)
+            && ($coverFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
+            && is_string($coverFile['tmp_name'] ?? null)
+            && $coverFile['tmp_name'] !== '';
 
         $ghanaNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Accra')))->format('Y-m-d H:i:s');
         if ($eventName === '') {
             $message = 'Enter an event name.';
+            $messageType = 'danger';
+        } elseif (!$coverProvided) {
+            $message = 'Upload an actual cover photo for this event.';
             $messageType = 'danger';
         } elseif (!in_array($eventCategory, getEventCategories(), true)) {
             $message = 'Choose a valid event category.';
@@ -255,9 +263,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             </select>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label" for="eventCover">Cover photo</label>
-                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview">
-                                            <small class="text-muted">JPEG, PNG, or WebP, up to 5 MB.</small>
+                                            <label class="form-label" for="eventCover">Event cover photo *</label>
+                                            <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview" required>
+                                            <small class="text-muted">Upload a real photo of this event. JPEG, PNG, or WebP, up to 5 MB.</small>
                                             <figure class="cover-image-preview" id="event-cover-preview" hidden>
                                                 <img alt="Preview of the selected event cover">
                                                 <figcaption>Cover photo preview</figcaption>

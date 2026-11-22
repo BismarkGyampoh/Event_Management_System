@@ -109,30 +109,9 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
         }
     }
 
-    $ghanaEventImages = [
-        'Homowo_festival_in_Accra_2024_01.jpg',
-        'Homowo_festival_in_Accra_2024_02.jpg',
-        'Homowo_festival_in_Accra_2024_25.jpg',
-        'Homowo_festival_in_Accra_2024_26.jpg',
-        'A_picture_From_The_Damba_Festival_2021.jpg',
-        'Concert_in_Accra,_Alliance_Francaise.jpg',
-    ];
-    $categoryImages = [
-        'Arts & Culture' => ['A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_01.jpg', 'Homowo_festival_in_Accra_2024_25.jpg'],
-        'Community' => ['Homowo_festival_in_Accra_2024_02.jpg', 'Homowo_festival_in_Accra_2024_26.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg'],
-        'Food & Drink' => ['Homowo_festival_in_Accra_2024_25.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_01.jpg'],
-        'Health & Wellness' => ['Homowo_festival_in_Accra_2024_01.jpg', 'Homowo_festival_in_Accra_2024_26.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg'],
-        'Learning' => ['A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_02.jpg', 'Homowo_festival_in_Accra_2024_25.jpg'],
-        'Music' => ['Concert_in_Accra,_Alliance_Francaise.jpg', 'Homowo_festival_in_Accra_2024_01.jpg', 'Homowo_festival_in_Accra_2024_02.jpg'],
-        'Nightlife' => ['Concert_in_Accra,_Alliance_Francaise.jpg', 'Homowo_festival_in_Accra_2024_25.jpg', 'Homowo_festival_in_Accra_2024_26.jpg'],
-        'Sports' => ['Homowo_festival_in_Accra_2024_02.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg', 'Homowo_festival_in_Accra_2024_26.jpg'],
-        'Technology' => ['Concert_in_Accra,_Alliance_Francaise.jpg', 'Homowo_festival_in_Accra_2024_25.jpg', 'A_picture_From_The_Damba_Festival_2021.jpg'],
-        'Other' => $ghanaEventImages,
-    ];
-    $imagePool = $categoryImages[$category] ?? array_merge(...array_values($categoryImages));
-    $image = $imagePool[abs((int)$eventId) % count($imagePool)];
-    return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/'
-        . rawurlencode($image) . '?width=1200';
+    // Never substitute a stock or unrelated photo for a real event.
+    // Legacy events without uploads use this neutral Ghana-themed placeholder.
+    return getAssetUrl('event-fallback.svg');
 }
 
 /** Choose a distinct photographic fallback for each card on the current page. */
