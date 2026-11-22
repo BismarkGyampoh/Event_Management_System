@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS EventWaitlist_007 (
     CONSTRAINT event_waitlist_unique_attendee UNIQUE (event_id, attendee_id)
 );
 
+DROP FUNCTION IF EXISTS BookTicket_007(INTEGER, INTEGER, VARCHAR);
+
 CREATE OR REPLACE FUNCTION BookTicket_007(
     p_event_id INTEGER,
     p_attendee_id INTEGER,

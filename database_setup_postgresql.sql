@@ -280,7 +280,8 @@ ALTER TABLE payments_007
     ADD CONSTRAINT payments_007_payment_status_check
     CHECK (payment_status IN ('pending', 'completed', 'failed', 'refund_pending', 'refunded'));
 
-CREATE OR REPLACE FUNCTION BookTicket_007(p_event_id INTEGER, p_attendee_id INTEGER, p_payment_method VARCHAR)
+DROP FUNCTION IF EXISTS BookTicket_007(INTEGER, INTEGER, VARCHAR);
+CREATE FUNCTION BookTicket_007(p_event_id INTEGER, p_attendee_id INTEGER, p_payment_method VARCHAR)
 RETURNS TABLE(ticket_id INTEGER, ticket_number VARCHAR, amount NUMERIC, booking_status VARCHAR, message TEXT)
 LANGUAGE plpgsql
 AS $$
