@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="title description">
   <title id="title">Event cover unavailable</title>
-  <desc id="description">A soft abstract illustration with a stage, lights and gathering shapes.</desc>
+  <desc id="description">A Ghanaian-themed abstract event illustration with the national colours and a live gathering.</desc>
   <defs>
     <linearGradient id="background" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#153f3c"/>
-      <stop offset="1" stop-color="#315f52"/>
+      <stop offset="0" stop-color="#173f35"/>
+      <stop offset=".5" stop-color="#d6ae2b"/>
+      <stop offset="1" stop-color="#b83036"/>
     </linearGradient>
     <linearGradient id="light" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0" stop-color="#f0bf68" stop-opacity=".85"/>

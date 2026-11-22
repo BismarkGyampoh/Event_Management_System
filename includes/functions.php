@@ -110,20 +110,20 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
     }
 
     $categoryImages = [
-        'Arts & Culture' => ['photo-1503095396549-807759245b35', 'photo-1531058020387-3be344556be6', 'photo-1571260899304-425eee4c7efc'],
-        'Community' => ['photo-1511632765486-a01980e01a18', 'photo-1528605248644-14dd04022da1', 'photo-1527529482837-4698179dc6ce'],
-        'Food & Drink' => ['photo-1517248135467-4c7edcad34c4', 'photo-1414235077428-338989a2e8c0', 'photo-1555939594-58d7cb561ad1'],
-        'Health & Wellness' => ['photo-1544367567-0f2fcb009e0b', 'photo-1506126613408-eca07ce68773', 'photo-1518611012118-696072aa579a'],
-        'Learning' => ['photo-1524178232363-1fb2b075b655', 'photo-1509062522246-3755977927d7', 'photo-1523240795612-9a054b0db644'],
-        'Music' => ['photo-1506157786151-b8491531f063', 'photo-1501386761578-eac5c94b800a', 'photo-1514525253161-7a46d19cd819', 'photo-1492684223066-81342ee5ff30'],
-        'Nightlife' => ['photo-1470229722913-7c0e2dbbafd3', 'photo-1533174072545-7a4b6ad7a6c3', 'photo-1514525253161-7a46d19cd819'],
-        'Sports' => ['photo-1461896836934-ffe607ba821e', 'photo-1540747913346-19e32dc3e97e', 'photo-1517649763962-0c623066013b'],
-        'Technology' => ['photo-1540575467063-178a50c2df87', 'photo-1517245386807-bb43f82c33c4', 'photo-1587825140708-dfaf72ae4b04'],
-        'Other' => ['photo-1511795409834-ef04bbd61622', 'photo-1478146896981-b80fe463b330', 'photo-1530103862676-de8c9debad1d'],
+        'Arts & Culture' => ['FtEOLEdIMa8', 'R9FDgu_2Naw', '6gkiSJ5zKPY'],
+        'Community' => ['FtEOLEdIMa8', 'WcaGmLNdPOI', '0CvAabxAcho'],
+        'Food & Drink' => ['WcaGmLNdPOI', '0CvAabxAcho', '5YdLNHzwux4'],
+        'Health & Wellness' => ['y9zTIFl17mk', '5YdLNHzwux4', 'FtEOLEdIMa8'],
+        'Learning' => ['6gkiSJ5zKPY', '5YdLNHzwux4', 'WcaGmLNdPOI'],
+        'Music' => ['FtEOLEdIMa8', 'D2Mcv1JN8k', 'R9FDgu_2Naw'],
+        'Nightlife' => ['D2Mcv1JN8k', 'FtEOLEdIMa8', 'R9FDgu_2Naw'],
+        'Sports' => ['D2Mcv1JN8k', 'FtEOLEdIMa8', '5YdLNHzwux4'],
+        'Technology' => ['5YdLNHzwux4', '6gkiSJ5zKPY', 'WcaGmLNdPOI'],
+        'Other' => ['tq23GFNPM2U', 'y9zTIFl17mk', '0CvAabxAcho'],
     ];
     $imagePool = $categoryImages[$category] ?? array_merge(...array_values($categoryImages));
     $image = $imagePool[abs((int)$eventId) % count($imagePool)];
-    return 'https://images.unsplash.com/' . $image . '?auto=format&fit=crop&w=1000&q=84';
+    return 'https://unsplash.com/photos/' . $image . '/download?force=true&w=1200&q=84';
 }
 
 /** Choose a distinct photographic fallback for each card on the current page. */
@@ -343,13 +343,16 @@ function parseEventDateTime($value) {
     if (!is_string($value) || $value === '') {
         return null;
     }
-    $date = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i', $value, new DateTimeZone('Africa/Accra'));
-    $errors = DateTimeImmutable::getLastErrors();
-    if (!$date || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
-        || $date->format('Y-m-d\\TH:i') !== $value) {
-        return null;
+    $timezone = new DateTimeZone('Africa/Accra');
+    foreach (['Y-m-d\\TH:i:s', 'Y-m-d\\TH:i'] as $format) {
+        $date = DateTimeImmutable::createFromFormat('!' . $format, $value, $timezone);
+        $errors = DateTimeImmutable::getLastErrors();
+        if ($date && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))
+            && $date->format($format) === $value) {
+            return $date->format('Y-m-d H:i:s');
+        }
     }
-    return $date->format('Y-m-d H:i:s');
+    return null;
 }
 
 function redactAuditValues($values) {
