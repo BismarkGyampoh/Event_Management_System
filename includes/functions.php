@@ -109,8 +109,50 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
         }
     }
 
-    // Never substitute a stock or unrelated photo for a real event.
-    // Legacy events without uploads use this neutral Ghana-themed placeholder.
+    return getPinterestFallbackImageUrl((int)$eventId);
+}
+
+/** Resolve a supplied Pinterest pin to a thumbnail URL for legacy events without uploads. */
+function getPinterestFallbackImageUrl($eventId) {
+    $pins = [
+        'https://www.pinterest.com/pin/1095430309372421810/',
+        'https://www.pinterest.com/pin/892557219907230974/',
+        'https://www.pinterest.com/pin/729090627223392499/',
+        'https://www.pinterest.com/pin/339036678203701371/',
+    ];
+    $pinUrl = $pins[abs((int)$eventId) % count($pins)];
+    $cacheKey = 'pinterest_oembed_' . md5($pinUrl);
+    $cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . $cacheKey . '.json';
+    if (is_file($cacheFile) && filemtime($cacheFile) > time() - 86400) {
+        $cached = json_decode((string)@file_get_contents($cacheFile), true);
+        if (is_array($cached) && filter_var($cached['thumbnail_url'] ?? null, FILTER_VALIDATE_URL)) {
+            return (string)$cached['thumbnail_url'];
+        }
+    }
+    $oembedUrl = 'https://www.pinterest.com/oembed.json?url=' . rawurlencode($pinUrl);
+    $payload = null;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($oembedUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT => 4,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_USERAGENT => 'EventMS/1.0',
+        ]);
+        $payload = curl_exec($ch);
+        curl_close($ch);
+    } elseif (ini_get('allow_url_fopen')) {
+        $payload = @file_get_contents($oembedUrl);
+    }
+    if (is_string($payload) && $payload !== '') {
+        $data = json_decode($payload, true);
+        $thumbnailUrl = is_array($data) ? ($data['thumbnail_url'] ?? null) : null;
+        if (filter_var($thumbnailUrl, FILTER_VALIDATE_URL)) {
+            @file_put_contents($cacheFile, json_encode(['thumbnail_url' => $thumbnailUrl]));
+            return (string)$thumbnailUrl;
+        }
+    }
     return getAssetUrl('event-fallback.svg');
 }
 

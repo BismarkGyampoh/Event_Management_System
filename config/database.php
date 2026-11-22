@@ -26,7 +26,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 $cspNonce = base64_encode(random_bytes(18));
 define('APP_CSP_NONCE', $cspNonce);
-header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' 'nonce-{$cspNonce}' https://cdnjs.cloudflare.com; style-src 'self' https://fonts.googleapis.com; img-src 'self' data: https://images.unsplash.com https://unsplash.com https://commons.wikimedia.org https://upload.wikimedia.org; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'");
+header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' 'nonce-{$cspNonce}' https://cdnjs.cloudflare.com; style-src 'self' https://fonts.googleapis.com; img-src 'self' data: https://images.unsplash.com https://unsplash.com https://commons.wikimedia.org https://upload.wikimedia.org https://i.pinimg.com https://www.pinterest.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'");
 if ($requestIsHttps) {
     header('Strict-Transport-Security: max-age=31536000');
 }
