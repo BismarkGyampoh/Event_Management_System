@@ -71,13 +71,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([$eventId, $attendeeId, $paymentMethod]);
                 $result = $stmt->fetch();
                 
-                if ($result && isset($result['status']) && $result['status'] === 'Success') {
+                $bookingStatus = $result['booking_status'] ?? $result['status'] ?? null;
+                if ($result && $bookingStatus === 'Success') {
                     setFlashMessage('warning', $result['message'] . ' Booking reference: ' . $result['ticket_number']);
                     redirect('my_bookings.php');
                 } else {
                     $message = $result['message'] ?? 'Error booking ticket. Please try again.';
                     $messageType = 'danger';
                 }
+            } catch (PDOException $e) {
+                error_log('Attendee booking error: ' . $e->getMessage());
+                $message = 'We could not complete this booking. Please try again.';
+                $messageType = 'danger';
             } catch (Exception $e) {
                 error_log('Attendee booking error: ' . $e->getMessage());
                 $message = 'We could not complete this booking. Please try again.';

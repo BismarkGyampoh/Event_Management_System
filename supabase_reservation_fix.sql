@@ -25,7 +25,7 @@ RETURNS TABLE(
     ticket_id INTEGER,
     ticket_number VARCHAR,
     amount NUMERIC,
-    status VARCHAR,
+    booking_status VARCHAR,
     message TEXT
 )
 LANGUAGE plpgsql
