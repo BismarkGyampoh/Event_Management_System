@@ -126,7 +126,11 @@ function getPinterestFallbackImageUrl($eventId) {
     if (is_file($cacheFile) && filemtime($cacheFile) > time() - 86400) {
         $cached = json_decode((string)@file_get_contents($cacheFile), true);
         if (is_array($cached) && filter_var($cached['thumbnail_url'] ?? null, FILTER_VALIDATE_URL)) {
-            return (string)$cached['thumbnail_url'];
+            $cachedUrl = (string)$cached['thumbnail_url'];
+            $cachedUrl = preg_replace('#/originals/#', '/736x/', $cachedUrl);
+            $cachedUrl = preg_replace('#/474x/#', '/736x/', $cachedUrl);
+            $cachedUrl = preg_replace('#/236x/#', '/736x/', $cachedUrl);
+            return $cachedUrl;
         }
     }
     $oembedUrl = 'https://www.pinterest.com/oembed.json?url=' . rawurlencode($pinUrl);
@@ -149,6 +153,9 @@ function getPinterestFallbackImageUrl($eventId) {
         $data = json_decode($payload, true);
         $thumbnailUrl = is_array($data) ? ($data['thumbnail_url'] ?? null) : null;
         if (filter_var($thumbnailUrl, FILTER_VALIDATE_URL)) {
+            $thumbnailUrl = preg_replace('#/originals/#', '/736x/', (string)$thumbnailUrl);
+            $thumbnailUrl = preg_replace('#/474x/#', '/736x/', (string)$thumbnailUrl);
+            $thumbnailUrl = preg_replace('#/236x/#', '/736x/', (string)$thumbnailUrl);
             @file_put_contents($cacheFile, json_encode(['thumbnail_url' => $thumbnailUrl]));
             return (string)$thumbnailUrl;
         }
