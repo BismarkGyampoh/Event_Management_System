@@ -221,7 +221,11 @@ function saveEventCoverUpload($file) {
     }
 
     $uploadDirectory = __DIR__ . '/../assets/event-covers';
-    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+    if (!is_dir($uploadDirectory)
+        && (!mkdir($uploadDirectory, 0755, true) || !is_dir($uploadDirectory))) {
+        throw new RuntimeException('Image storage is unavailable.');
+    }
+    if (!is_writable($uploadDirectory)) {
         throw new RuntimeException('Image storage is unavailable.');
     }
     $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
