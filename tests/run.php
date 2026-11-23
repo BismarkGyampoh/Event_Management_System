@@ -61,11 +61,11 @@ $run('Published past event edit can preserve start date', function (): void {
     );
 });
 
-$run('Events without uploaded covers retain Pinterest fallback images', function (): void {
+$run('Events without uploaded covers have no generated image', function (): void {
     require_once __DIR__ . '/../includes/functions.php';
-    $missingCover = getEventImageUrl(123, null, 'Music');
-    $invalidCover = getEventImageUrl(123, 'event-covers/not-a-valid-upload.jpg', 'Music');
-    assertSameValue($missingCover, $invalidCover, 'invalid cover fallback');
+    assertSameValue('', getEventImageUrl(123, null, 'Music'), 'missing cover');
+    assertSameValue('', getEventImageUrl(123, 'event-covers/not-a-valid-upload.jpg', 'Music'), 'invalid cover');
+    assertSameValue('', getUniqueEventImageUrl(123, null), 'missing unique cover');
 });
 
 $run('Technical failures become simple user notifications', function (): void {

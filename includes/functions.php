@@ -99,7 +99,7 @@ function getAssetUrl($path) {
     return $version !== false ? $url . '?v=' . $version : $url;
 }
 
-/** Return a rotating set of photographic event covers for event cards. */
+/** Return only the organizer-uploaded cover for an event. */
 function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
     if (is_string($coverImagePath)
         && preg_match('/\Aevent-covers\/[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $coverImagePath)) {
@@ -108,80 +108,17 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
             return getAssetUrl($coverImagePath);
         }
     }
-
-    return getPinterestFallbackImageUrl((int)$eventId);
-}
-
-/** Resolve a supplied Pinterest pin to a thumbnail URL for legacy events without uploads. */
-function getPinterestFallbackImageUrl($eventId) {
-    $pins = [
-        'https://www.pinterest.com/pin/1095430309372421810/',
-        'https://www.pinterest.com/pin/892557219907230974/',
-        'https://www.pinterest.com/pin/729090627223392499/',
-        'https://www.pinterest.com/pin/339036678203701371/',
-    ];
-    $pinUrl = $pins[abs((int)$eventId) % count($pins)];
-    $cacheKey = 'pinterest_oembed_' . md5($pinUrl);
-    $cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . $cacheKey . '.json';
-    if (is_file($cacheFile) && filemtime($cacheFile) > time() - 86400) {
-        $cached = json_decode((string)@file_get_contents($cacheFile), true);
-        if (is_array($cached) && filter_var($cached['thumbnail_url'] ?? null, FILTER_VALIDATE_URL)) {
-            $cachedUrl = (string)$cached['thumbnail_url'];
-            $cachedUrl = preg_replace('#/originals/#', '/736x/', $cachedUrl);
-            $cachedUrl = preg_replace('#/474x/#', '/736x/', $cachedUrl);
-            $cachedUrl = preg_replace('#/236x/#', '/736x/', $cachedUrl);
-            return $cachedUrl;
-        }
-    }
-    $oembedUrl = 'https://www.pinterest.com/oembed.json?url=' . rawurlencode($pinUrl);
-    $payload = null;
-    if (function_exists('curl_init')) {
-        $ch = curl_init($oembedUrl);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_TIMEOUT => 4,
-            CURLOPT_CONNECTTIMEOUT => 2,
-            CURLOPT_USERAGENT => 'EventMS/1.0',
-        ]);
-        $payload = curl_exec($ch);
-        curl_close($ch);
-    } elseif (ini_get('allow_url_fopen')) {
-        $payload = @file_get_contents($oembedUrl);
-    }
-    if (is_string($payload) && $payload !== '') {
-        $data = json_decode($payload, true);
-        $thumbnailUrl = is_array($data) ? ($data['thumbnail_url'] ?? null) : null;
-        if (filter_var($thumbnailUrl, FILTER_VALIDATE_URL)) {
-            $thumbnailUrl = preg_replace('#/originals/#', '/736x/', (string)$thumbnailUrl);
-            $thumbnailUrl = preg_replace('#/474x/#', '/736x/', (string)$thumbnailUrl);
-            $thumbnailUrl = preg_replace('#/236x/#', '/736x/', (string)$thumbnailUrl);
-            @file_put_contents($cacheFile, json_encode(['thumbnail_url' => $thumbnailUrl]));
-            return (string)$thumbnailUrl;
-        }
-    }
     return '';
 }
 
 /** Choose a distinct photographic fallback for each card on the current page. */
 function getUniqueEventImageUrl($eventId, $coverImagePath = null, &$usedImageUrls = [], $category = null) {
     $imageUrl = getEventImageUrl($eventId, $coverImagePath, $category);
-    $localCoverExists = is_string($coverImagePath)
-        && preg_match('/\Aevent-covers\/[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $coverImagePath)
-        && is_file(__DIR__ . '/../assets/' . str_replace('/', DIRECTORY_SEPARATOR, $coverImagePath));
-    if ($localCoverExists) {
+    if ($imageUrl !== '') {
         $usedImageUrls[] = $imageUrl;
         return $imageUrl;
     }
-    $candidateId = (int)$eventId;
-    $attempts = 0;
-    while (in_array($imageUrl, $usedImageUrls, true) && $attempts < 10) {
-        $candidateId++;
-        $imageUrl = getEventImageUrl($candidateId, null, $category);
-        $attempts++;
-    }
-    $usedImageUrls[] = $imageUrl;
-    return $imageUrl;
+    return '';
 }
 
 function getEventCategories() {
