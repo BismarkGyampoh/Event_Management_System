@@ -108,7 +108,8 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
             return getAssetUrl($coverImagePath);
         }
     }
-    return '';
+
+    return getPinterestFallbackImageUrl((int)$eventId);
 }
 
 /** Resolve a supplied Pinterest pin to a thumbnail URL for legacy events without uploads. */
@@ -159,7 +160,7 @@ function getPinterestFallbackImageUrl($eventId) {
             return (string)$thumbnailUrl;
         }
     }
-    return getAssetUrl('event-fallback.svg');
+    return '';
 }
 
 /** Choose a distinct photographic fallback for each card on the current page. */
