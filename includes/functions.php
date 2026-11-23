@@ -246,6 +246,11 @@ function saveEventCoverUpload($file) {
     return 'data:' . $mime . ';base64,' . base64_encode($imageData);
 }
 
+function ensureEventCoverStorageColumn($pdo) {
+    $pdo->exec('ALTER TABLE Events_007 ADD COLUMN IF NOT EXISTS cover_image_path TEXT');
+    $pdo->exec('ALTER TABLE Events_007 ALTER COLUMN cover_image_path TYPE TEXT');
+}
+
 /**
  * Redirect to a URL
  * @param string $url

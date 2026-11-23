@@ -106,6 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $pdo = getDbConnection();
                 $pdo->beginTransaction();
+                ensureEventCoverStorageColumn($pdo);
                 $lockedApproval = $pdo->prepare('SELECT approval_status FROM Organizers_007 WHERE organizer_id = ? FOR UPDATE');
                 $lockedApproval->execute([$organizerId]);
                 $writeApprovalStatus = $lockedApproval->fetchColumn();
@@ -245,7 +246,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (is_file($newImageFile)) unlink($newImageFile);
                 }
                 error_log('Organizer event update failed: ' . $e->getMessage());
-                if (($e instanceof PDOException && in_array($e->getCode(), ['42703', '42P01'], true))
+                if ($e instanceof PDOException
+                    && (in_array($e->getCode(), ['42703', '42P01', '22001'], true)
+                        || stripos($e->getMessage(), 'character varying') !== false
+                        || stripos($e->getMessage(), 'value too long') !== false)) {
+                    $message = 'The image storage update is not ready. Please refresh and try again.';
+                } elseif (($e instanceof PDOException && in_array($e->getCode(), ['42703', '42P01'], true))
                     || stripos($e->getMessage(), 'does not exist') !== false
                     || stripos($e->getMessage(), 'relation') !== false) {
                     $message = 'This update could not be saved yet. Please refresh and try again.';

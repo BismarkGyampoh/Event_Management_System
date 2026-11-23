@@ -99,6 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $coverImagePath = null;
             try {
                 $pdo->beginTransaction();
+                ensureEventCoverStorageColumn($pdo);
                 $lockedApproval = $pdo->prepare('SELECT approval_status FROM Organizers_007 WHERE organizer_id = ? FOR UPDATE');
                 $lockedApproval->execute([$organizerId]);
                 $writeApprovalStatus = $lockedApproval->fetchColumn();

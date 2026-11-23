@@ -74,6 +74,19 @@ $run('Database-backed cover data URLs remain visible after redeploy', function (
     assertSameValue($dataUrl, getEventImageUrl(123, $dataUrl, 'Music'), 'data URL cover');
 });
 
+$run('Cover storage column is upgraded automatically', function (): void {
+    $functions = file_get_contents(__DIR__ . '/../includes/functions.php');
+    $editPage = file_get_contents(__DIR__ . '/../organizer/edit_event.php');
+    $createPage = file_get_contents(__DIR__ . '/../organizer/create_event.php');
+    if (!is_string($functions) || strpos($functions, 'ALTER COLUMN cover_image_path TYPE TEXT') === false) {
+        throw new RuntimeException('Automatic cover storage repair is missing');
+    }
+    if (!is_string($editPage) || strpos($editPage, 'ensureEventCoverStorageColumn($pdo)') === false
+        || !is_string($createPage) || strpos($createPage, 'ensureEventCoverStorageColumn($pdo)') === false) {
+        throw new RuntimeException('Event forms do not run cover storage repair');
+    }
+});
+
 $run('Pinterest images remain available only for UI use', function (): void {
     require_once __DIR__ . '/../includes/functions.php';
     $uiImage = getPinterestFallbackImageUrl(1095430309372421810);
