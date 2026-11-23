@@ -157,7 +157,7 @@ try {
                 <div class="row g-4 mb-4 dashboard-stat-grid">
                     <div class="col-md-3">
                         <div class="card text-center border-0 shadow-sm h-100">
-                            <div class="card-body">
+                            <div class="card-body" data-loading-region="cards">
                                 <i class="fas fa-ticket-alt fa-2x text-primary mb-2"></i>
                                 <h4 class="fw-bold"><?php echo number_format($stats['total_bookings']); ?></h4>
                                 <p class="text-muted small mb-0">Total Bookings</p>

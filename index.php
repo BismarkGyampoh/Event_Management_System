@@ -8,6 +8,7 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
 
 $pageTitle = 'Home - Event Management System';
+header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
 
 // Get upcoming events
 try {
@@ -22,7 +23,9 @@ try {
     $upcomingEvents = fetchAll($sql);
 } catch (Exception $e) {
     $upcomingEvents = [];
+    $homeLoadError = true;
 }
+if (!isset($homeLoadError)) $homeLoadError = false;
 
 $trendingEvents = [];
 try {
@@ -58,6 +61,7 @@ try {
 } catch (PDOException $e) {
     error_log('Unable to load trending events: ' . $e->getMessage());
     $trendingEvents = [];
+    $homeLoadError = true;
 }
 $usedHomeImages = [];
 
@@ -176,6 +180,13 @@ $usedHomeImages = [];
     <!-- Upcoming Events Section -->
     <section class="home-section">
         <div class="container">
+            <?php if ($homeLoadError): ?>
+                <div class="backend-error-state mb-4" role="alert">
+                    <strong>Events could not be loaded.</strong>
+                    <p class="mb-2">The connection may be slow or unavailable. Please try again.</p>
+                    <a href="<?php echo getBaseUrl(); ?>">Reload page</a>
+                </div>
+            <?php endif; ?>
             <div class="home-section-heading d-flex justify-content-between align-items-end gap-3">
                 <div>
                     <p class="section-eyebrow">On the calendar</p>

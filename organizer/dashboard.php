@@ -249,7 +249,7 @@ try {
                 <?php endif; ?>
                 
                 <!-- Statistics Cards -->
-                <?php if ($approvalStatus === 'approved' && !$analyticsError): ?><div class="row g-4 mb-4 dashboard-stat-grid">
+                <?php if ($approvalStatus === 'approved' && !$analyticsError): ?><div class="row g-4 mb-4 dashboard-stat-grid" data-loading-region="stats">
                     <div class="col-md-3">
                         <div class="card text-center border-0 shadow-sm h-100">
                             <div class="card-body">

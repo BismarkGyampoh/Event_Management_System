@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', function () {
   initializeEventImageFallbacks();
   initializeCoverPreviews();
   initializeEventDateFields();
+  initializeLoadingRegions();
   document.querySelectorAll('.btn-close:not([aria-label])').forEach(function (button) { button.setAttribute('aria-label', 'Close'); });
   document.querySelectorAll('.modal').forEach(function (modal) { modal.setAttribute('aria-hidden', 'true'); });
   var menuButton = document.querySelector('.menu-toggle');
@@ -87,7 +88,19 @@ document.addEventListener('DOMContentLoaded', function () {
         submit.classList.add('is-loading');
         submit.setAttribute('aria-busy', 'true');
         submit.setAttribute('aria-label', 'Please wait');
+        submit.disabled = true;
+        showLoadingForForm(form);
         showToast('Please wait while we save your changes.', 'info');
+        window.setTimeout(function () {
+          if (form.dataset.submitting === 'true') {
+            form.dataset.submitting = 'false';
+            submit.disabled = false;
+            submit.classList.remove('is-loading');
+            submit.removeAttribute('aria-busy');
+            submit.removeAttribute('aria-label');
+            showToast('This is taking longer than expected. Check your connection and try again.', 'warning');
+          }
+        }, 30000);
       }
     });
   });
@@ -316,6 +329,44 @@ function showLoading(element) {
   loader.setAttribute('aria-label', 'Loading'); element.appendChild(loader); return loader;
 }
 function hideLoading(loader) { if (loader && loader.parentNode) loader.remove(); }
+function initializeLoadingRegions() {
+  document.querySelectorAll('[data-loading-region]').forEach(function (region) {
+    region.setAttribute('aria-busy', 'false');
+  });
+  window.addEventListener('pageshow', function () {
+    document.querySelectorAll('form[data-submitting]').forEach(function (form) {
+      form.dataset.submitting = 'false';
+      form.querySelectorAll('[type="submit"]').forEach(function (submit) {
+        submit.disabled = false;
+        submit.classList.remove('is-loading');
+        submit.removeAttribute('aria-busy');
+        submit.removeAttribute('aria-label');
+      });
+    });
+  });
+}
+function showLoadingForForm(form) {
+  var region = form.closest('[data-loading-region]');
+  if (!region) {
+    var mainRegion = document.querySelector('main [data-loading-region]');
+    region = mainRegion && form.closest('main') ? mainRegion : null;
+  }
+  if (!region) return;
+  region.setAttribute('aria-busy', 'true');
+  var type = region.dataset.loadingRegion || 'cards';
+  var count = type === 'stats' ? 4 : 3;
+  var skeleton = document.createElement('div');
+  skeleton.className = 'skeleton-region';
+  skeleton.setAttribute('role', 'status');
+  skeleton.setAttribute('aria-label', 'Loading');
+  for (var i = 0; i < count; i++) {
+    var card = document.createElement('div');
+    card.className = type === 'stats' ? 'skeleton-card skeleton-card--stat' : 'skeleton-card';
+    card.innerHTML = '<span class="skeleton-line skeleton-line--media"></span><span class="skeleton-line skeleton-line--title"></span><span class="skeleton-line skeleton-line--short"></span>';
+    skeleton.appendChild(card);
+  }
+  region.replaceChildren(skeleton);
+}
 function showToast(message, type) {
   var stack = document.querySelector('.toast-stack');
   if (!stack) {

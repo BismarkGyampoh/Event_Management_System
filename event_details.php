@@ -158,6 +158,7 @@ try {
     // Engagement tables may not be migrated yet; core event details remain available.
 }
 $pageTitle = $event['event_name'] . ' | EventMS';
+header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
 $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null);
 ?>
 <!doctype html>
@@ -175,7 +176,7 @@ $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ??
     <div class="container py-4 py-lg-5">
         <a class="event-back-link" href="browse_events.php"><i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Back to explore</a>
         <?php if ($message): ?><div class="alert alert-<?php echo $messageType; ?> mt-3"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
-        <div class="event-detail-hero mt-3">
+        <div class="event-detail-hero mt-3" data-loading-region="cards">
             <img src="<?php echo htmlspecialchars($eventImage); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'this event'); ?>" width="1200" height="800" fetchpriority="high">
             <div class="event-detail-image-overlay"></div>
             <span class="event-detail-category"><?php echo htmlspecialchars($event['event_category'] ?? 'Event'); ?></span>

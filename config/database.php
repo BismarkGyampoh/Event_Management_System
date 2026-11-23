@@ -35,7 +35,7 @@ define('DB_DATABASE', $dbName);
 
 try {
     $pdo = new PDO(
-        'pgsql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName . ';sslmode=' . $dbSslMode,
+        'pgsql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName . ';sslmode=' . $dbSslMode . ';connect_timeout=5',
         $dbUser,
         $dbPassword === false ? '' : $dbPassword,
         [

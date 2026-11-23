@@ -164,7 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
 
-                <div class="row g-4">
+                <div class="row g-4" data-loading-region="cards">
                     <div class="col-lg-8">
                         <div class="card booking-main-card">
                             <div class="card-header bg-white">

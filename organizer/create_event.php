@@ -161,8 +161,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = 'Event created successfully!';
                 $messageType = 'success';
                 
-                // Redirect to my events page after short delay
-                header("Refresh: 2; URL=my_events.php");
+                header('Location: ' . getBaseUrl() . 'organizer/my_events.php', true, 303);
+                exit;
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();

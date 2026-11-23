@@ -8,6 +8,7 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
 
 $pageTitle = 'Browse Events - Event Management System';
+header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
 
 // Get search/filter parameters
 $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
@@ -74,9 +75,11 @@ try {
         ORDER BY " . ($sort === 'price_asc' ? 'e.ticket_price ASC, e.event_date ASC' : ($sort === 'price_desc' ? 'e.ticket_price DESC, e.event_date ASC' : 'e.event_date ASC')) . "
         LIMIT $perPage OFFSET $offset
     ", $params);
+    $loadError = false;
 } catch (Exception $e) {
     $totalEvents = 0;
     $events = [];
+    $loadError = true;
 }
 
 $totalPages = ceil($totalEvents / $perPage);
@@ -156,8 +159,10 @@ $totalPages = ceil($totalEvents / $perPage);
             </div>
 
             <!-- Events Grid -->
-            <div class="row g-4">
-                <?php if (empty($events)): ?>
+            <div class="row g-4" data-loading-region="cards">
+                <?php if ($loadError): ?>
+                    <div class="col-12"><div class="backend-error-state" role="alert"><strong>Events could not be loaded.</strong><p class="mb-2">The connection may be unavailable or taking too long. Please try again.</p><a href="<?php echo getBaseUrl(); ?>browse_events.php">Reload events</a></div></div>
+                <?php elseif (empty($events)): ?>
                     <div class="col-12">
                         <div class="empty-state discovery-empty-state">
                             <span class="empty-state-mark"><i class="fas fa-compass"></i></span>

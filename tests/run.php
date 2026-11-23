@@ -153,6 +153,27 @@ $run('Check-in migration permits events during their scheduled window', function
     }
 });
 
+$run('Loading experience includes skeleton and timeout handling', function (): void {
+    $javascript = file_get_contents(__DIR__ . '/../assets/js/script.js');
+    $css = file_get_contents(__DIR__ . '/../assets/css/main.css');
+    if (!is_string($javascript) || strpos($javascript, 'initializeLoadingRegions') === false
+        || strpos($javascript, '30000') === false || strpos($javascript, 'showLoadingForForm') === false) {
+        throw new RuntimeException('Loading or timeout handling is missing');
+    }
+    if (!is_string($css) || strpos($css, '.skeleton-region') === false
+        || strpos($css, '.backend-error-state') === false) {
+        throw new RuntimeException('Skeleton or backend error styles are missing');
+    }
+});
+
+$run('Event creation redirects immediately after success', function (): void {
+    $createPage = file_get_contents(__DIR__ . '/../organizer/create_event.php');
+    if (!is_string($createPage) || strpos($createPage, '303') === false
+        || strpos($createPage, 'Refresh: 2') !== false) {
+        throw new RuntimeException('Event creation still uses an artificial delayed refresh');
+    }
+});
+
 $run('Database migration includes feature tables', function (): void {
     $sql = file_get_contents(__DIR__ . '/../database_setup_postgresql.sql');
     foreach ([

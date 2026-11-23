@@ -439,6 +439,17 @@ code { color: var(--forest); }
   gap: 10px;
 }
 .toast-stack .alert { margin: 0; box-shadow: var(--shadow); animation: toast-in .2s ease-out; }
+.skeleton-region { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; width: 100%; }
+.skeleton-card { min-height: 220px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 16px; }
+.skeleton-card--stat { min-height: 120px; }
+.skeleton-line { display: block; border-radius: 8px; background: linear-gradient(90deg, #ebe8df 25%, #f6f3ed 50%, #ebe8df 75%); background-size: 200% 100%; animation: skeleton-pulse 1.25s ease-in-out infinite; }
+.skeleton-line--media { height: 112px; margin-bottom: 18px; }
+.skeleton-line--title { height: 18px; width: 78%; margin-bottom: 12px; }
+.skeleton-line--short { height: 14px; width: 52%; }
+@keyframes skeleton-pulse { to { background-position: -200% 0; } }
+.backend-error-state { border: 1px solid #e4b8ad; border-radius: var(--radius); background: #fbefec; color: #712c22; padding: 20px; }
+.backend-error-state a { color: #712c22; font-weight: 700; text-decoration: underline; }
+@media (max-width: 639px) { .skeleton-region { grid-template-columns: 1fr; } }
 .is-loading { position: relative; color: transparent !important; pointer-events: none; }
 .is-loading::after {
   position: absolute;
