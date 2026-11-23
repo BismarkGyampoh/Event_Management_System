@@ -74,6 +74,17 @@ $run('Pinterest images remain available only for UI use', function (): void {
     assertSameValue(true, is_string($uiImage), 'Pinterest UI resolver');
 });
 
+$run('Organizer upload markup starts without a dummy preview', function (): void {
+    $createPage = file_get_contents(__DIR__ . '/../organizer/create_event.php');
+    $editPage = file_get_contents(__DIR__ . '/../organizer/edit_event.php');
+    if (!is_string($createPage) || strpos($createPage, 'event-cover-preview" hidden') === false) {
+        throw new RuntimeException('Create event upload preview is not initially hidden');
+    }
+    if (!is_string($editPage) || strpos($editPage, '$currentCoverUrl === \'\' ? \'hidden\' : \'\'') === false) {
+        throw new RuntimeException('Edit event preview does not hide missing or stale covers');
+    }
+});
+
 $run('Technical failures become simple user notifications', function (): void {
     require_once __DIR__ . '/../includes/functions.php';
     assertSameValue(

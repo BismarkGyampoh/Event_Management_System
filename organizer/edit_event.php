@@ -358,8 +358,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             <label class="form-label" for="eventCover"><?php echo empty($event['cover_image_path']) ? 'Event cover photo *' : 'Change cover photo'; ?></label>
                                             <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview" <?php echo empty($event['cover_image_path']) ? 'required' : ''; ?>>
                                             <small class="text-muted">Upload a real photo of this event. JPEG, PNG, or WebP, up to 5 MB.</small>
-                                            <figure class="cover-image-preview" id="event-cover-preview" <?php echo empty($event['cover_image_path']) ? 'hidden' : ''; ?>>
-                                                <img src="<?php echo htmlspecialchars(getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="Current event cover photo" data-event-image>
+                                            <?php $currentCoverUrl = getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null); ?>
+                                            <figure class="cover-image-preview" id="event-cover-preview" <?php echo $currentCoverUrl === '' ? 'hidden' : ''; ?>>
+                                                <?php if ($currentCoverUrl !== ''): ?>
+                                                <img src="<?php echo htmlspecialchars($currentCoverUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="Current event cover photo" data-event-image>
+                                                <?php endif; ?>
                                                 <figcaption>Current cover photo. Selecting a new image will replace this preview.</figcaption>
                                             </figure>
                                         </div>

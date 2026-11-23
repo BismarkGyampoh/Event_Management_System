@@ -212,7 +212,10 @@ function initializeCoverPreviews() {
     if (!preview || !image) return;
     input.addEventListener('change', function () {
       var file = input.files && input.files[0];
-      if (!file) return;
+      if (!file) {
+        preview.hidden = !preview.querySelector('img[data-event-image]');
+        return;
+      }
       if (!/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size > 5 * 1024 * 1024) {
         input.value = '';
         showToast('Choose a JPEG, PNG or WebP image smaller than 5 MB.', 'warning');
