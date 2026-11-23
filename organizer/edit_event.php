@@ -127,15 +127,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
+                $hasRecurrenceColumns = fetchOne(
+                    "SELECT COUNT(*) AS count FROM information_schema.columns
+                     WHERE table_schema = current_schema()
+                       AND table_name = 'events_007'
+                       AND column_name IN ('recurrence_rule', 'recurrence_end')"
+                );
+                $recurrenceSupported = (int)($hasRecurrenceColumns['count'] ?? 0) === 2;
                 $sql = "UPDATE Events_007 SET 
                         venue_id = :venue_id, event_name = :event_name, event_description = :event_description, 
                         event_category = :event_category, cover_image_path = COALESCE(:cover_image_path, cover_image_path),
                         event_date = :event_date, end_date = :end_date, ticket_price = :ticket_price, 
-                        max_capacity = :max_capacity, event_status = :event_status,
-                        recurrence_rule = :recurrence_rule, recurrence_end = :recurrence_end
-                        WHERE event_id = :event_id AND organizer_id = :organizer_id";
+                        max_capacity = :max_capacity, event_status = :event_status"
+                        . ($recurrenceSupported ? ", recurrence_rule = :recurrence_rule, recurrence_end = :recurrence_end" : "")
+                        . " WHERE event_id = :event_id AND organizer_id = :organizer_id";
                 $stmt = $pdo->prepare($sql);
-                $stmt->execute([
+                $params = [
                     ':venue_id' => $venueId,
                     ':event_name' => $eventName,
                     ':event_description' => $eventDescription,
@@ -146,11 +153,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':ticket_price' => $ticketPrice,
                     ':max_capacity' => $maxCapacity,
                     ':event_status' => $eventStatus,
-                    ':recurrence_rule' => $recurrenceRule,
-                    ':recurrence_end' => $recurrenceEndDate,
                     ':event_id' => $eventId,
                     ':organizer_id' => $organizerId
-                ]);
+                ];
+                if ($recurrenceSupported) {
+                    $params[':recurrence_rule'] = $recurrenceRule;
+                    $params[':recurrence_end'] = $recurrenceEndDate;
+                }
+                $stmt->execute($params);
                 
                 if ($eventStatus === 'cancelled' && $oldData['event_status'] !== 'cancelled') {
                     $pdo->prepare("INSERT INTO PaymentRefunds_007 (marketplace_payment_id, requested_by, amount_minor, reason)
@@ -182,16 +192,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
                 $pdo->commit();
                 $notificationType = $eventStatus === 'cancelled' ? 'event_cancelled' : 'event_updated';
-                $bookingsToNotify = fetchAll(
-                    'SELECT booking_id FROM BookingOrders_007 WHERE event_id = ? AND status IN (\'paid\',\'refund_pending\',\'cancelled\')',
-                    [$eventId]
-                );
-                foreach ($bookingsToNotify as $bookingToNotify) {
-                    executeQuery(
-                        "INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
-                         VALUES (?, ?, ?) ON CONFLICT (idempotency_key) DO NOTHING",
-                        [$notificationType, (int)$bookingToNotify['booking_id'], $notificationType . '-' . (int)$bookingToNotify['booking_id']]
+                try {
+                    $notificationTableExists = fetchOne(
+                        "SELECT EXISTS (
+                            SELECT 1 FROM information_schema.tables
+                            WHERE table_schema = current_schema()
+                              AND table_name = 'notificationoutbox_007'
+                        ) AS exists"
                     );
+                    if (isDatabaseBooleanTrue($notificationTableExists['exists'] ?? false)) {
+                        $bookingsToNotify = fetchAll(
+                            'SELECT booking_id FROM BookingOrders_007 WHERE event_id = ? AND status IN (\'paid\',\'refund_pending\',\'cancelled\')',
+                            [$eventId]
+                        );
+                        foreach ($bookingsToNotify as $bookingToNotify) {
+                            executeQuery(
+                                "INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
+                                 VALUES (?, ?, ?) ON CONFLICT (idempotency_key) DO NOTHING",
+                                [$notificationType, (int)$bookingToNotify['booking_id'], $notificationType . '-' . (int)$bookingToNotify['booking_id']]
+                            );
+                        }
+                    }
+                } catch (Throwable $notificationError) {
+                    error_log('Organizer event update notification could not be queued: ' . $notificationError->getMessage());
                 }
                 $newCoverImagePath = null;
                 
@@ -209,7 +232,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (is_file($newImageFile)) unlink($newImageFile);
                 }
                 error_log('Organizer event update failed: ' . $e->getMessage());
-                $message = 'We could not update this event. Please review the details and try again.';
+                if (($e instanceof PDOException && in_array($e->getCode(), ['42703', '42P01'], true))
+                    || stripos($e->getMessage(), 'does not exist') !== false
+                    || stripos($e->getMessage(), 'relation') !== false) {
+                    $message = 'The database migration has not been applied. Rerun the latest Supabase migration, then update the event again.';
+                } else {
+                    $message = 'We could not update this event. Please review the details and try again.';
+                }
                 $messageType = 'danger';
             }
         }

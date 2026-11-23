@@ -112,12 +112,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $insertVenue->execute([$venueName, $venueAddress, $venueCity, $venueCapacity]);
                 $venueId = (int)$insertVenue->fetchColumn();
+                $hasRecurrenceColumns = fetchOne(
+                    "SELECT COUNT(*) AS count FROM information_schema.columns
+                     WHERE table_schema = current_schema()
+                       AND table_name = 'events_007'
+                       AND column_name IN ('recurrence_rule', 'recurrence_end')"
+                );
+                $recurrenceSupported = (int)($hasRecurrenceColumns['count'] ?? 0) === 2;
                 $sql = "INSERT INTO Events_007 
-                        (organizer_id, venue_id, event_name, event_description, event_category, cover_image_path, event_date, end_date, ticket_price, max_capacity, event_status, recurrence_rule, recurrence_end) 
-                        VALUES (:organizer_id, :venue_id, :event_name, :event_description, :event_category, :cover_image_path, :event_date, :end_date, :ticket_price, :max_capacity, :event_status, :recurrence_rule, :recurrence_end)
-                        RETURNING event_id";
+                        (organizer_id, venue_id, event_name, event_description, event_category, cover_image_path, event_date, end_date, ticket_price, max_capacity, event_status"
+                        . ($recurrenceSupported ? ", recurrence_rule, recurrence_end" : "")
+                        . ") VALUES (:organizer_id, :venue_id, :event_name, :event_description, :event_category, :cover_image_path, :event_date, :end_date, :ticket_price, :max_capacity, :event_status"
+                        . ($recurrenceSupported ? ", :recurrence_rule, :recurrence_end" : "")
+                        . ") RETURNING event_id";
                 $stmt = getDbConnection()->prepare($sql);
-                $stmt->execute([
+                $params = [
                     ':organizer_id' => $organizerId,
                     ':venue_id' => $venueId,
                     ':event_name' => $eventName,
@@ -128,10 +137,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':end_date' => $endDate,
                     ':ticket_price' => $ticketPrice,
                     ':max_capacity' => $maxCapacity,
-                    ':event_status' => $eventStatus,
-                    ':recurrence_rule' => $recurrenceRule,
-                    ':recurrence_end' => $recurrenceEndDate
-                ]);
+                    ':event_status' => $eventStatus
+                ];
+                if ($recurrenceSupported) {
+                    $params[':recurrence_rule'] = $recurrenceRule;
+                    $params[':recurrence_end'] = $recurrenceEndDate;
+                }
+                $stmt->execute($params);
                 
                 $newEventId = $stmt->fetchColumn();
                 $ticketType = $pdo->prepare("INSERT INTO TicketTypes_007 (event_id, type_name, price_minor, quantity) VALUES (?, 'General Admission', ROUND(CAST(? AS NUMERIC) * 100)::BIGINT, ?)");
