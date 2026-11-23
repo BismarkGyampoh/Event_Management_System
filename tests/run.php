@@ -68,6 +68,12 @@ $run('Events without uploaded covers have no generated image', function (): void
     assertSameValue('', getUniqueEventImageUrl(123, null), 'missing unique cover');
 });
 
+$run('Pinterest images remain available only for UI use', function (): void {
+    require_once __DIR__ . '/../includes/functions.php';
+    $uiImage = getPinterestFallbackImageUrl(1095430309372421810);
+    assertSameValue(true, is_string($uiImage), 'Pinterest UI resolver');
+});
+
 $run('Technical failures become simple user notifications', function (): void {
     require_once __DIR__ . '/../includes/functions.php';
     assertSameValue(
