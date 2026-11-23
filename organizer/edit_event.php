@@ -75,8 +75,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && $coverFile['tmp_name'] !== '';
         $coverMissing = empty($event['cover_image_path']) && !$coverProvided;
         $ticketsSold = fetchOne("SELECT COUNT(*) AS count FROM Tickets_007 WHERE event_id = :event_id AND ticket_status NOT IN ('cancelled', 'expired')", [':event_id' => $eventId]);
-        $currentStatusAllowsPast = in_array($eventStatus, ['completed', 'cancelled'], true);
+        $currentStatusAllowsPast = in_array($eventStatus, ['draft', 'completed', 'cancelled'], true);
         $ghanaNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Accra')))->format('Y-m-d H:i:s');
+        $originalEventDate = date('Y-m-d H:i:s', strtotime($event['event_date']));
+        $publishedStartAllowed = isPublishedEventStartTimeAllowed(
+            $eventStatus,
+            $eventDate,
+            $ghanaNow,
+            $event['event_status'],
+            $originalEventDate
+        );
 
         if ($eventName === '' || !in_array($eventCategory, getEventCategories(), true)
             || $coverMissing
@@ -88,8 +96,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             || $maxCapacity === false || $maxCapacity < 1 || $maxCapacity > (int)$venue['capacity']
             || $maxCapacity < (int)($ticketsSold['count'] ?? 0)
             || !in_array($eventStatus, ['draft', 'published', 'cancelled', 'completed'], true)
-            || (!$currentStatusAllowsPast && $eventDate <= $ghanaNow)) {
-            $message = 'Enter valid event details. Capacity must fit the venue and existing bookings; active events need a future start time.';
+            || (!$currentStatusAllowsPast && !$publishedStartAllowed)) {
+            $message = 'Enter valid event details. Capacity must fit the venue and existing bookings; a newly published event needs a future start time.';
             $messageType = 'danger';
         } else {
             $newCoverImagePath = null;
@@ -236,6 +244,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     || stripos($e->getMessage(), 'does not exist') !== false
                     || stripos($e->getMessage(), 'relation') !== false) {
                     $message = 'The database migration has not been applied. Rerun the latest Supabase migration, then update the event again.';
+                } elseif ($e instanceof RuntimeException) {
+                    $message = $e->getMessage();
                 } else {
                     $message = 'We could not update this event. Please review the details and try again.';
                 }

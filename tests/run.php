@@ -37,6 +37,30 @@ $run('Promo code format', function (): void {
     assertSameValue(0, $invalid, 'invalid promo code');
 });
 
+$run('Published past event edit can preserve start date', function (): void {
+    require_once __DIR__ . '/../includes/functions.php';
+    assertSameValue(
+        true,
+        isPublishedEventStartTimeAllowed(
+            'published',
+            '2026-11-20 10:00:00',
+            '2026-11-23 01:00:00',
+            'published',
+            '2026-11-20 10:00:00'
+        ),
+        'unchanged past start'
+    );
+    assertSameValue(
+        false,
+        isPublishedEventStartTimeAllowed(
+            'published',
+            '2026-11-20 10:00:00',
+            '2026-11-23 01:00:00'
+        ),
+        'newly published past start'
+    );
+});
+
 $run('Database migration includes feature tables', function (): void {
     $sql = file_get_contents(__DIR__ . '/../database_setup_postgresql.sql');
     foreach ([

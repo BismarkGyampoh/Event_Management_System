@@ -53,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && $coverFile['tmp_name'] !== '';
 
         $ghanaNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Accra')))->format('Y-m-d H:i:s');
+        $publishedStartAllowed = isPublishedEventStartTimeAllowed($eventStatus, $eventDate, $ghanaNow);
         if ($eventName === '') {
             $message = 'Enter an event name.';
             $messageType = 'danger';
@@ -68,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($eventDate === null) {
             $message = 'Enter a valid start date and time.';
             $messageType = 'danger';
-        } elseif ($eventStatus === 'published' && $eventDate <= $ghanaNow) {
+        } elseif (!$publishedStartAllowed) {
             $message = 'For a published event, the start date and time must be in the future.';
             $messageType = 'danger';
         } elseif ($endDateRaw !== '' && $endDate === null) {

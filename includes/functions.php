@@ -392,6 +392,22 @@ function parseEventDateTime($value) {
     return null;
 }
 
+function isPublishedEventStartTimeAllowed($eventStatus, $eventDate, $ghanaNow, $originalEventStatus = null, $originalEventDate = null) {
+    if ($eventStatus !== 'published' || $eventDate === null || $eventDate > $ghanaNow) {
+        return true;
+    }
+
+    // Existing published events may keep their original past start date while
+    // organizers update non-date details, such as a cover photo.
+    if ($originalEventStatus === 'published'
+        && is_string($originalEventDate)
+        && date('Y-m-d H:i:s', strtotime($originalEventDate)) === $eventDate) {
+        return true;
+    }
+
+    return false;
+}
+
 function redactAuditValues($values) {
     if (!is_array($values)) {
         return $values;
