@@ -187,16 +187,17 @@ function initializeEventDateFields() {
 }
 
 function initializeEventImageFallbacks() {
-  var brandLink = document.querySelector('.wordmark');
-  var fallbackUrl = new URL('assets/event-fallback.svg', brandLink ? brandLink.href : document.baseURI).href;
   document.querySelectorAll('img[data-event-image], img.event-card-image, .hero-photo img, .event-detail-hero img, .auth-story img, .booking-event-image, .dashboard-discovery-image img').forEach(function (image) {
-    function showFallback() {
-      if (image.dataset.fallbackApplied === 'true') return;
-      image.dataset.fallbackApplied = 'true';
-      image.src = fallbackUrl;
+    function hideMissingImage() {
+      image.hidden = true;
+      image.style.display = 'none';
     }
-    image.addEventListener('error', showFallback, { once: true });
-    if (image.complete && image.naturalWidth === 0) showFallback();
+    if (!image.getAttribute('src')) {
+      hideMissingImage();
+      return;
+    }
+    image.addEventListener('error', hideMissingImage, { once: true });
+    if (image.complete && image.naturalWidth === 0) hideMissingImage();
   });
 }
 

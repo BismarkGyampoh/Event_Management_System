@@ -61,6 +61,12 @@ $run('Published past event edit can preserve start date', function (): void {
     );
 });
 
+$run('Events without uploaded covers do not receive generated images', function (): void {
+    require_once __DIR__ . '/../includes/functions.php';
+    assertSameValue('', getEventImageUrl(123, null, 'Music'), 'missing cover');
+    assertSameValue('', getEventImageUrl(123, 'event-covers/not-a-valid-upload.jpg', 'Music'), 'invalid cover');
+});
+
 $run('Database migration includes feature tables', function (): void {
     $sql = file_get_contents(__DIR__ . '/../database_setup_postgresql.sql');
     foreach ([

@@ -108,8 +108,7 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
             return getAssetUrl($coverImagePath);
         }
     }
-
-    return getPinterestFallbackImageUrl((int)$eventId);
+    return '';
 }
 
 /** Resolve a supplied Pinterest pin to a thumbnail URL for legacy events without uploads. */
