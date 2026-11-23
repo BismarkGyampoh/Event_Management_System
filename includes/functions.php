@@ -227,8 +227,12 @@ function saveEventCoverUpload($file) {
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     $mime = $finfo->file($file['tmp_name']);
     $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    if (!isset($extensions[$mime]) || @getimagesize($file['tmp_name']) === false) {
+    $imageSize = @getimagesize($file['tmp_name']);
+    if (!isset($extensions[$mime]) || $imageSize === false) {
         throw new RuntimeException('Use a valid JPEG, PNG, or WebP image.');
+    }
+    if ((int)$imageSize[0] < 480 || (int)$imageSize[1] < 480) {
+        throw new RuntimeException('Choose a clearer image at least 480 by 480 pixels.');
     }
 
     $uploadDirectory = __DIR__ . '/../assets/event-covers';

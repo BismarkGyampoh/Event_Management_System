@@ -357,7 +357,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         <div class="col-md-6">
                                             <label class="form-label" for="eventCover"><?php echo empty($event['cover_image_path']) ? 'Event cover photo *' : 'Change cover photo'; ?></label>
                                             <input class="form-control" type="file" id="eventCover" name="cover_image" accept="image/jpeg,image/png,image/webp" data-preview-target="event-cover-preview" <?php echo empty($event['cover_image_path']) ? 'required' : ''; ?>>
-                                            <small class="text-muted">Upload a real photo of this event. JPEG, PNG, or WebP, up to 5 MB.</small>
+                                            <small class="text-muted">Upload a clear JPEG, PNG, or WebP photo at least 480 by 480 pixels, up to 5 MB.</small>
                                             <?php $currentCoverUrl = getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null); ?>
                                             <figure class="cover-image-preview" id="event-cover-preview" <?php echo $currentCoverUrl === '' ? 'hidden' : ''; ?>>
                                                 <?php if ($currentCoverUrl !== ''): ?>

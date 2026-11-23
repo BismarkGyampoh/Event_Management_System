@@ -85,6 +85,18 @@ $run('Organizer upload markup starts without a dummy preview', function (): void
     }
 });
 
+$run('Organizer uploads reject low-resolution cover images', function (): void {
+    $createPage = file_get_contents(__DIR__ . '/../organizer/create_event.php');
+    $uploadHelper = file_get_contents(__DIR__ . '/../includes/functions.php');
+    if (!is_string($createPage) || strpos($createPage, 'at least 480 by 480 pixels') === false) {
+        throw new RuntimeException('Create event page does not explain image quality requirements');
+    }
+    if (!is_string($uploadHelper) || strpos($uploadHelper, '$imageSize[0]) < 480') === false
+        && (!is_string($uploadHelper) || strpos($uploadHelper, '(int)$imageSize[0] < 480') === false)) {
+        throw new RuntimeException('Upload validation does not reject low-resolution images');
+    }
+});
+
 $run('Technical failures become simple user notifications', function (): void {
     require_once __DIR__ . '/../includes/functions.php';
     assertSameValue(

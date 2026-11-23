@@ -223,10 +223,25 @@ function initializeCoverPreviews() {
       }
       if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
       var objectUrl = URL.createObjectURL(file);
-      image.dataset.objectUrl = objectUrl;
-      image.src = objectUrl;
-      image.alt = 'Preview of ' + file.name;
-      preview.hidden = false;
+      var validationImage = new Image();
+      validationImage.onload = function () {
+        if (validationImage.naturalWidth < 480 || validationImage.naturalHeight < 480) {
+          URL.revokeObjectURL(objectUrl);
+          input.value = '';
+          showToast('Choose a clearer image at least 480 by 480 pixels.', 'warning');
+          return;
+        }
+        image.dataset.objectUrl = objectUrl;
+        image.src = objectUrl;
+        image.alt = 'Preview of ' + file.name;
+        preview.hidden = false;
+      };
+      validationImage.onerror = function () {
+        URL.revokeObjectURL(objectUrl);
+        input.value = '';
+        showToast('Choose a valid JPEG, PNG or WebP image.', 'warning');
+      };
+      validationImage.src = objectUrl;
     });
   });
 }
