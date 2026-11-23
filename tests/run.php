@@ -68,6 +68,12 @@ $run('Events without uploaded covers have no generated image', function (): void
     assertSameValue('', getUniqueEventImageUrl(123, null), 'missing unique cover');
 });
 
+$run('Database-backed cover data URLs remain visible after redeploy', function (): void {
+    require_once __DIR__ . '/../includes/functions.php';
+    $dataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAA';
+    assertSameValue($dataUrl, getEventImageUrl(123, $dataUrl, 'Music'), 'data URL cover');
+});
+
 $run('Pinterest images remain available only for UI use', function (): void {
     require_once __DIR__ . '/../includes/functions.php';
     $uiImage = getPinterestFallbackImageUrl(1095430309372421810);

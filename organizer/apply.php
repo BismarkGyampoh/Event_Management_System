@@ -119,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <div class="container">
     <div class="row justify-content-center">
       <aside class="col-md-6 auth-story">
-        <img src="<?php echo htmlspecialchars(getEventImageUrl(4, null, 'Music')); ?>" alt="People gathered at a live music event" width="900" height="1100" fetchpriority="high">
+        <img src="<?php echo htmlspecialchars(getPinterestFallbackImageUrl(729090627223392499), ENT_QUOTES, 'UTF-8'); ?>" alt="People gathered at a live music event" width="900" height="1100" fetchpriority="high">
         <div class="auth-story__copy"><a class="wordmark wordmark--footer" href="<?php echo getBaseUrl(); ?>"><span class="wordmark__symbol" aria-hidden="true">e</span>eventms</a><p>Bring your next good idea to life.</p></div>
       </aside>
       <main id="main-content" class="col-md-6">

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS Events_007 (
     event_name VARCHAR(200) NOT NULL,
     event_description TEXT,
     event_category VARCHAR(50) NOT NULL DEFAULT 'Other',
-    cover_image_path VARCHAR(255),
+    cover_image_path TEXT,
     event_date TIMESTAMP NOT NULL,
     end_date TIMESTAMP,
     ticket_price NUMERIC(10, 2) NOT NULL CONSTRAINT events_007_price_nonnegative CHECK (ticket_price >= 0),
@@ -602,7 +602,8 @@ LEFT JOIN Payments_007 p ON t.ticket_id = p.ticket_id
 GROUP BY e.event_id, o.organizer_id;
 
 ALTER TABLE Events_007 ADD COLUMN IF NOT EXISTS event_category VARCHAR(50) NOT NULL DEFAULT 'Other';
-ALTER TABLE Events_007 ADD COLUMN IF NOT EXISTS cover_image_path VARCHAR(255);
+ALTER TABLE Events_007 ADD COLUMN IF NOT EXISTS cover_image_path TEXT;
+ALTER TABLE Events_007 ALTER COLUMN cover_image_path TYPE TEXT;
 ALTER TABLE Attendees_007 ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE Organizers_007 ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE Attendees_007 ALTER COLUMN email_verified_at DROP DEFAULT;

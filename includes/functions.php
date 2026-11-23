@@ -102,6 +102,10 @@ function getAssetUrl($path) {
 /** Return only the organizer-uploaded cover for an event. */
 function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
     if (is_string($coverImagePath)
+        && preg_match('/\Adata:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}\z/', $coverImagePath)) {
+        return $coverImagePath;
+    }
+    if (is_string($coverImagePath)
         && preg_match('/\Aevent-covers\/[a-f0-9]{32}\.(?:jpg|png|webp)\z/', $coverImagePath)) {
         $localPath = __DIR__ . '/../assets/' . str_replace('/', DIRECTORY_SEPARATOR, $coverImagePath);
         if (is_file($localPath)) {
@@ -235,19 +239,11 @@ function saveEventCoverUpload($file) {
         throw new RuntimeException('Choose a clearer image at least 480 by 480 pixels.');
     }
 
-    $uploadDirectory = __DIR__ . '/../assets/event-covers';
-    if (!is_dir($uploadDirectory)
-        && (!mkdir($uploadDirectory, 0755, true) || !is_dir($uploadDirectory))) {
-        throw new RuntimeException('Image storage is unavailable.');
-    }
-    if (!is_writable($uploadDirectory)) {
-        throw new RuntimeException('Image storage is unavailable.');
-    }
-    $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
-    if (!move_uploaded_file($file['tmp_name'], $uploadDirectory . '/' . $filename)) {
+    $imageData = @file_get_contents($file['tmp_name']);
+    if (!is_string($imageData) || $imageData === '') {
         throw new RuntimeException('The event image could not be saved.');
     }
-    return 'event-covers/' . $filename;
+    return 'data:' . $mime . ';base64,' . base64_encode($imageData);
 }
 
 /**
