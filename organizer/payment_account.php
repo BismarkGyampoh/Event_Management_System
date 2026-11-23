@@ -18,10 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = getDbConnection()->prepare("UPDATE OrganizerPaymentAccounts_007 SET provider_verified = ?, verification_status = CASE
                 WHEN verification_status IN ('verified','suspended','rejected') THEN verification_status ELSE 'pending' END, updated_at = CURRENT_TIMESTAMP WHERE organizer_id = ?");
             $stmt->execute([$providerVerified, $id]);
-            $message = $providerVerified ? 'Provider verification refreshed. An administrator still needs to review the account.' : 'The provider has not marked this account verified yet.';
+            $message = $providerVerified ? 'Payment account status refreshed. Approval is still in progress.' : 'The payment account is not approved yet.';
         } catch (Throwable $e) {
             error_log('Provider settlement verification refresh failed.');
-            $message = 'Provider verification could not be refreshed right now.';
+            $message = 'The payment account status could not be checked right now.';
         }
     } else {
         $accountNumber = preg_replace('/\s+/', '', (string)($_POST['account_number'] ?? ''));
@@ -51,10 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 account_last4 = EXCLUDED.account_last4, verification_status = 'pending', provider_verified = EXCLUDED.provider_verified, updated_at = CURRENT_TIMESTAMP");
             $stmt->execute([$id, $code, substr((string)$resolved['account_name'], 0, 120), substr($accountNumber, -4), $isVerified]);
             logAuditAction($id, 'organizer', 'UPDATE', 'OrganizerPaymentAccounts_007', $id, [], ['subaccount_code' => $code, 'account_last4' => substr($accountNumber, -4), 'verification_status' => 'pending']);
-            $message = 'Settlement account submitted. Provider verification and administrator review are required before checkout can use it.';
+            $message = 'Payment account submitted. You will be notified after it is approved for use.';
         } catch (Throwable $e) {
             error_log('Organizer settlement configuration failed.');
-            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'Settlement account could not be configured. Check the details or contact support.';
+            $message = $e instanceof InvalidArgumentException ? friendlyUserMessage($e->getMessage()) : 'The payment account could not be saved. Check the details and try again.';
         }
     }
 }
@@ -71,11 +71,11 @@ if ($account) $account['provider_verified'] = isDatabaseBooleanTrue($account['pr
     <h1 class="h2">Settlement account</h1>
     <?php if ($message): ?><div class="alert alert-info"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
     <?php if ($account): ?>
-        <div class="alert alert-secondary">Current account: <?php echo htmlspecialchars($account['account_name'] . ' **** ' . $account['account_last4']); ?> - <?php echo htmlspecialchars($account['verification_status']); ?><?php if (!$account['provider_verified']): ?> (provider verification pending)<?php endif; ?></div>
-        <form method="post" class="mb-3"><?php echo csrfTokenField(); ?><button class="btn btn-outline-primary" name="action" value="refresh">Refresh provider verification</button></form>
+        <div class="alert alert-secondary">Current account: <?php echo htmlspecialchars($account['account_name'] . ' **** ' . $account['account_last4']); ?> - <?php echo htmlspecialchars($account['verification_status']); ?><?php if (!$account['provider_verified']): ?> (approval pending)<?php endif; ?></div>
+        <form method="post" class="mb-3"><?php echo csrfTokenField(); ?><button class="btn btn-outline-primary" name="action" value="refresh">Check account status</button></form>
     <?php endif; ?>
     <div class="card"><div class="card-body">
-        <p>Only the provider subaccount code and masked account details are stored. Submitting bank information does not guarantee eligibility; provider verification and platform review are required.</p>
+        <p>Submitting bank information does not guarantee approval. The payment account must pass review before it can receive payments.</p>
         <form method="post" autocomplete="off">
             <?php echo csrfTokenField(); ?>
             <div class="mb-3"><label class="form-label" for="business_name">Business name</label><input class="form-control" required maxlength="100" name="business_name" id="business_name"></div>

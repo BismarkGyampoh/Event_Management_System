@@ -68,6 +68,20 @@ $run('Events without uploaded covers retain Pinterest fallback images', function
     assertSameValue($missingCover, $invalidCover, 'invalid cover fallback');
 });
 
+$run('Technical failures become simple user notifications', function (): void {
+    require_once __DIR__ . '/../includes/functions.php';
+    assertSameValue(
+        'The image could not be added right now. Please try again shortly.',
+        friendlyUserMessage('Image storage is unavailable'),
+        'image storage notification'
+    );
+    assertSameValue(
+        'Please refresh the page and try again.',
+        friendlyUserMessage('Invalid CSRF form submission'),
+        'form notification'
+    );
+});
+
 $run('Database migration includes feature tables', function (): void {
     $sql = file_get_contents(__DIR__ . '/../database_setup_postgresql.sql');
     foreach ([

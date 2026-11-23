@@ -243,9 +243,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (($e instanceof PDOException && in_array($e->getCode(), ['42703', '42P01'], true))
                     || stripos($e->getMessage(), 'does not exist') !== false
                     || stripos($e->getMessage(), 'relation') !== false) {
-                    $message = 'The database migration has not been applied. Rerun the latest Supabase migration, then update the event again.';
+                    $message = 'This update could not be saved yet. Please refresh and try again.';
                 } elseif ($e instanceof RuntimeException) {
-                    $message = $e->getMessage();
+                    $message = friendlyUserMessage($e->getMessage());
                 } else {
                     $message = 'We could not update this event. Please review the details and try again.';
                 }

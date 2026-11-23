@@ -202,6 +202,35 @@ function expireStaleReservations() {
     }
 }
 
+/**
+ * Convert internal error wording into a short, useful notification for users.
+ */
+function friendlyUserMessage($message) {
+    $message = trim((string)$message);
+    $lower = strtolower($message);
+
+    if (strpos($lower, 'migration') !== false || strpos($lower, 'database') !== false
+        || strpos($lower, 'pdo') !== false || strpos($lower, 'sql') !== false
+        || strpos($lower, 'relation') !== false || strpos($lower, 'column') !== false) {
+        return 'This change could not be saved yet. Please refresh and try again.';
+    }
+    if (strpos($lower, 'provider') !== false || strpos($lower, 'subaccount') !== false
+        || strpos($lower, 'paystack') !== false) {
+        return 'Payment setup could not be confirmed right now. Review the details and try again.';
+    }
+    if (strpos($lower, 'csrf') !== false || strpos($lower, 'form submission') !== false) {
+        return 'Please refresh the page and try again.';
+    }
+    if (strpos($lower, 'upload') !== false && strpos($lower, 'unavailable') !== false) {
+        return 'The image could not be added. Please try again shortly.';
+    }
+    if (strpos($lower, 'image storage') !== false || strpos($lower, 'storage is unavailable') !== false) {
+        return 'The image could not be added right now. Please try again shortly.';
+    }
+
+    return $message !== '' ? $message : 'We could not complete the request. Please try again.';
+}
+
 function saveEventCoverUpload($file) {
     if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;

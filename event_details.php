@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isLoggedIn() && hasRole('attendee')
                 $messageType = 'success';
             }
         } catch (Throwable $e) {
-            $message = $e instanceof RuntimeException ? $e->getMessage() : 'We could not save your action.';
+            $message = $e instanceof RuntimeException ? friendlyUserMessage($e->getMessage()) : 'We could not save your action.';
             $messageType = 'danger';
         }
     }

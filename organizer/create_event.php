@@ -167,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->rollBack();
                 }
                 error_log('Organizer event creation failed: ' . $e->getMessage());
-                $message = 'We could not create this event. Please try again.';
+                $message = friendlyUserMessage($e instanceof RuntimeException ? $e->getMessage() : 'We could not create this event. Please try again.');
                 $messageType = 'danger';
             }
         }

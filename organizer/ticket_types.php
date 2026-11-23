@@ -77,10 +77,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Ticket type saved.';
         } catch (PDOException $e) {
             if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
-            $message = 'Ticket type could not be saved. Check that the name is unique for this event.';
+            $message = 'The ticket option could not be saved. Check the name and try again.';
         } catch (Throwable $e) {
             if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
-            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'Ticket type could not be saved.';
+            $message = $e instanceof InvalidArgumentException ? friendlyUserMessage($e->getMessage()) : 'The ticket option could not be saved.';
         }
     }
 }

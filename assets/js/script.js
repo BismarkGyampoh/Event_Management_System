@@ -71,6 +71,8 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   document.querySelectorAll('.alert-dismissible').forEach(function (alert) {
+    if (!alert.hasAttribute('role')) alert.setAttribute('role', 'alert');
+    if (!alert.hasAttribute('aria-live')) alert.setAttribute('aria-live', 'polite');
     window.setTimeout(function () { if (alert.isConnected) alert.remove(); }, 8000);
   });
 
@@ -84,6 +86,8 @@ document.addEventListener('DOMContentLoaded', function () {
         form.dataset.submitting = 'true';
         submit.classList.add('is-loading');
         submit.setAttribute('aria-busy', 'true');
+        submit.setAttribute('aria-label', 'Please wait');
+        showToast('Please wait while we save your changes.', 'info');
       }
     });
   });

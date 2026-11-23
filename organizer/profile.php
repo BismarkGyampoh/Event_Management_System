@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $message = 'Profile updated successfully!';
                 $messageType = 'success';
             } catch (Exception $e) {
-                $message = 'Error updating profile: ' . $e->getMessage();
+                $message = friendlyUserMessage('We could not update your profile. Please try again.');
                 $messageType = 'danger';
             }
         }
@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $message = 'Password changed successfully!';
                 $messageType = 'success';
             } catch (Exception $e) {
-                $message = 'Error changing password.';
+                $message = friendlyUserMessage('We could not change your password. Please try again.');
                 $messageType = 'danger';
             }
         }

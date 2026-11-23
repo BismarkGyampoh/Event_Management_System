@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         error_log('Organizer payment action error: ' . $e->getMessage());
         setFlashMessage('danger', $e instanceof RuntimeException
-            ? $e->getMessage()
+            ? friendlyUserMessage($e->getMessage())
             : 'Could not update this payment. Please try again.');
         $returnUrl = getBaseUrl() . 'organizer/view_booking.php';
         redirect($returnUrl . ($returnEventId > 0 ? '?event_id=' . $returnEventId : ''));

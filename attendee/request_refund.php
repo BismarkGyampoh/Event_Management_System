@@ -27,6 +27,6 @@ try {
     setFlashMessage('success', 'Refund request sent for administrator review.');
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
-    setFlashMessage('danger', $e instanceof RuntimeException ? $e->getMessage() : 'Refund request could not be submitted.');
+    setFlashMessage('danger', $e instanceof RuntimeException ? friendlyUserMessage($e->getMessage()) : 'Refund request could not be submitted.');
 }
 redirect('my_bookings.php');
