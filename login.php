@@ -160,33 +160,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         if ($passwordValid) {
                             if (empty($organizer['email_verified_at'])) {
-                                $error = 'Verify your email address before signing in.';
-                                recordLoginFailure($identifier);
-                                $organizerAccountBlocked = true;
-                            } else {
-                            $approvalStatus = $organizer['approval_status'] ?? 'approved';
-                            if ($approvalStatus === 'pending') {
-                                $user = [
-                                    'id' => $organizer['organizer_id'],
-                                    'name' => $organizer['full_name'],
-                                    'email' => $organizer['email']
-                                ];
-                                $userType = 'organizer';
-                            } elseif ($approvalStatus === 'rejected') {
-                                $error = 'Your account application has been rejected. Please contact support.';
-                                $organizerAccountBlocked = true;
-                            } elseif ($approvalStatus === 'banned') {
-                                $error = 'Your account has been banned. Please contact support for assistance.';
-                                $organizerAccountBlocked = true;
-                            } else {
-                                $user = [
-                                    'id' => $organizer['organizer_id'],
-                                    'name' => $organizer['full_name'],
-                                    'email' => $organizer['email']
-                                ];
-                                $userType = 'organizer';
-                                error_log("Organizer login successful for: " . $organizer['username']);
+                                $pendingVerification = fetchOne(
+                                    "SELECT 1 FROM AccountTokens_007
+                                     WHERE user_type = 'organizer' AND user_id = ?
+                                       AND purpose = 'email_verification'
+                                       AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+                                     LIMIT 1",
+                                    [$organizer['organizer_id']]
+                                );
+                                if ($pendingVerification) {
+                                    $error = 'Verify your email address before signing in.';
+                                    recordLoginFailure($identifier);
+                                    $organizerAccountBlocked = true;
+                                } else {
+                                    executeQuery(
+                                        'UPDATE Organizers_007 SET email_verified_at = CURRENT_TIMESTAMP WHERE organizer_id = ?',
+                                        [$organizer['organizer_id']]
+                                    );
+                                    $organizer['email_verified_at'] = date('Y-m-d H:i:s');
+                                }
                             }
+                            if (empty($error)) {
+                                $approvalStatus = $organizer['approval_status'] ?? 'approved';
+                                if ($approvalStatus === 'pending') {
+                                    $user = [
+                                        'id' => $organizer['organizer_id'],
+                                        'name' => $organizer['full_name'],
+                                        'email' => $organizer['email']
+                                    ];
+                                    $userType = 'organizer';
+                                } elseif ($approvalStatus === 'rejected') {
+                                    $error = 'Your account application has been rejected. Please contact support.';
+                                    $organizerAccountBlocked = true;
+                                } elseif ($approvalStatus === 'banned') {
+                                    $error = 'Your account has been banned. Please contact support for assistance.';
+                                    $organizerAccountBlocked = true;
+                                } else {
+                                    $user = [
+                                        'id' => $organizer['organizer_id'],
+                                        'name' => $organizer['full_name'],
+                                        'email' => $organizer['email']
+                                    ];
+                                    $userType = 'organizer';
+                                    error_log("Organizer login successful for: " . $organizer['username']);
+                                }
                             }
                         } else {
                             error_log("Password verification failed for organizer: " . $organizer['username']);
@@ -204,9 +221,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         if ($attendee && password_verify($password, $attendee['password'])) {
                             if (empty($attendee['email_verified_at'])) {
-                                $error = 'Verify your email address before signing in.';
-                                recordLoginFailure($identifier);
-                            } else {
+                                $pendingVerification = fetchOne(
+                                    "SELECT 1 FROM AccountTokens_007
+                                     WHERE user_type = 'attendee' AND user_id = ?
+                                       AND purpose = 'email_verification'
+                                       AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+                                     LIMIT 1",
+                                    [$attendee['attendee_id']]
+                                );
+                                if ($pendingVerification) {
+                                    $error = 'Verify your email address before signing in.';
+                                    recordLoginFailure($identifier);
+                                } else {
+                                    executeQuery(
+                                        'UPDATE Attendees_007 SET email_verified_at = CURRENT_TIMESTAMP WHERE attendee_id = ?',
+                                        [$attendee['attendee_id']]
+                                    );
+                                }
+                            }
+                            if (empty($error)) {
                                 $user = [
                                     'id' => $attendee['attendee_id'],
                                     'name' => $attendee['full_name'],
