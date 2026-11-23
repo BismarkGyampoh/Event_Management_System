@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($attendeeSession) {
-                    setFlashMessage('success', 'Your organizer application is submitted. Sign out and sign in with the new organizer email and password to prepare draft events.');
+                    setFlashMessage('success', 'Your organizer application is submitted and a verification email was sent.');
                     redirect(getBaseUrl() . 'organizer/apply.php');
                 }
 
@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_role'] = 'organizer';
                 $_SESSION['user_name'] = $fullName;
                 $_SESSION['user_email'] = $email;
-                setFlashMessage('warning', 'Your application is submitted. You can prepare draft events while an administrator reviews it.');
+                setFlashMessage('warning', 'Your application is submitted and a verification email was sent.');
                 redirect(getBaseUrl() . 'organizer/dashboard.php');
             }
         } catch (PDOException $e) {

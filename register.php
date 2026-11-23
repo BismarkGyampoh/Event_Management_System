@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if ($existingAccount) {
-                setFlashMessage('info', 'Account created. Check your email and verify it before signing in.');
+                setFlashMessage('info', 'An account already uses this email. Sign in or reset your password.');
                 redirect(getBaseUrl() . 'login.php');
             } else {
                 $pdo = getDbConnection();
@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw $e;
                 }
 
-                setFlashMessage('info', 'If the details were eligible, your account is ready. Sign in to continue.');
+                setFlashMessage('success', 'Account created. A verification email was sent. Check your inbox and spam folder.');
                 redirect(getBaseUrl() . 'login.php');
             }
         } catch (PDOException $e) {
