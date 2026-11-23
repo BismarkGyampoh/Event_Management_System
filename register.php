@@ -5,7 +5,6 @@
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
-require_once __DIR__ . '/includes/mailer/ResendMailer.php';
 
 if (isLoggedIn()) {
     redirect(getBaseUrl() . 'attendee/dashboard.php');
@@ -61,8 +60,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->beginTransaction();
                 try {
                     $stmt = $pdo->prepare(
-                        'INSERT INTO Attendees_007 (email, password, full_name, phone)
-                         VALUES (:email, :password, :full_name, :phone)
+                        'INSERT INTO Attendees_007 (email, password, full_name, phone, email_verified_at)
+                         VALUES (:email, :password, :full_name, :phone, CURRENT_TIMESTAMP)
                          RETURNING attendee_id'
                     );
                     $stmt->execute([
@@ -73,22 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
                     $attendeeId = (int)$stmt->fetchColumn();
                     logAuditAction($attendeeId, 'attendee', 'REGISTER', 'Attendees_007', $attendeeId);
-                    $verificationToken = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-                    $verificationHash = hash('sha256', $verificationToken);
-                    $pdo->prepare("INSERT INTO AccountTokens_007 (token_hash, user_type, user_id, purpose, expires_at)
-                        VALUES (?, 'attendee', ?, 'email_verification', CURRENT_TIMESTAMP + INTERVAL '24 hours')")
-                        ->execute([$verificationHash, $attendeeId]);
                     $pdo->commit();
-                    try {
-                        (new ResendMailer())->send(
-                            $email,
-                            'Verify your EventMS email',
-                            '<p>Verify your EventMS account by opening this link:</p><p><a href="' . htmlspecialchars(getBaseUrl() . 'verify_email.php?token=' . rawurlencode($verificationToken)) . '">Verify email address</a></p><p>This link expires in 24 hours.</p>',
-                            'email-verification-attendee-' . $attendeeId
-                        );
-                    } catch (Throwable $e) {
-                        error_log('Attendee verification email delivery failed.');
-                    }
                 } catch (Exception $e) {
                     if ($pdo->inTransaction()) {
                         $pdo->rollBack();
@@ -96,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw $e;
                 }
 
-                setFlashMessage('success', 'Account created. A verification email was sent. Check your inbox and spam folder.');
+                setFlashMessage('success', 'Account created successfully. You can sign in now.');
                 redirect(getBaseUrl() . 'login.php');
             }
         } catch (PDOException $e) {

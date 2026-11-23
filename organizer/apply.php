@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
-require_once __DIR__ . '/../includes/mailer/ResendMailer.php';
 
 if (isLoggedIn() && (hasRole('organizer') || hasRole('admin'))) {
     redirect(getBaseUrl() . (hasRole('admin') ? 'admin/dashboard.php' : 'organizer/dashboard.php'));
@@ -56,8 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->beginTransaction();
                 try {
                     $insert = $pdo->prepare("INSERT INTO Organizers_007
-                        (username, password, email, full_name, phone, company_name, approval_status)
-                        VALUES (?, ?, ?, ?, ?, ?, 'pending') RETURNING organizer_id");
+                        (username, password, email, full_name, phone, company_name, approval_status, email_verified_at)
+                        VALUES (?, ?, ?, ?, ?, ?, 'pending', CURRENT_TIMESTAMP) RETURNING organizer_id");
                     $insert->execute([
                         $username,
                         password_hash($password, PASSWORD_DEFAULT),
@@ -74,30 +73,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'company_name' => $companyName,
                         'approval_status' => 'pending',
                     ]);
-                    $verificationToken = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-                    $verificationHash = hash('sha256', $verificationToken);
-                    $pdo->prepare("INSERT INTO AccountTokens_007 (token_hash, user_type, user_id, purpose, expires_at)
-                        VALUES (?, 'organizer', ?, 'email_verification', CURRENT_TIMESTAMP + INTERVAL '24 hours')")
-                        ->execute([$verificationHash, $organizerId]);
                     $pdo->commit();
                 } catch (Throwable $e) {
                     if ($pdo->inTransaction()) $pdo->rollBack();
                     throw $e;
                 }
 
-                try {
-                    (new ResendMailer())->send(
-                        $email,
-                        'Verify your EventMS organizer email',
-                        '<p>Verify your organizer account by opening this link:</p><p><a href="' . htmlspecialchars(getBaseUrl() . 'verify_email.php?token=' . rawurlencode($verificationToken)) . '">Verify email address</a></p><p>This link expires in 24 hours.</p>',
-                        'email-verification-organizer-' . $organizerId
-                    );
-                } catch (Throwable $e) {
-                    error_log('Organizer verification email delivery failed.');
-                }
-
                 if ($attendeeSession) {
-                    setFlashMessage('success', 'Your organizer application is submitted and a verification email was sent.');
+                    setFlashMessage('success', 'Your organizer application is submitted.');
                     redirect(getBaseUrl() . 'organizer/apply.php');
                 }
 
@@ -106,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_role'] = 'organizer';
                 $_SESSION['user_name'] = $fullName;
                 $_SESSION['user_email'] = $email;
-                setFlashMessage('warning', 'Your application is submitted and a verification email was sent.');
+                setFlashMessage('warning', 'Your application is submitted.');
                 redirect(getBaseUrl() . 'organizer/dashboard.php');
             }
         } catch (PDOException $e) {

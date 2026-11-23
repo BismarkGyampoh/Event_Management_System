@@ -10,7 +10,6 @@ ini_set('display_errors', '0');
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
-require_once __DIR__ . '/includes/mailer/ResendMailer.php';
 
 // Redirect if already logged in
 if (isLoggedIn()) {
@@ -34,7 +33,6 @@ $error = '';
 $identifier = '';
 $organizerAccountBlocked = false;
 $showTotpForm = false;
-$verificationNotice = '';
 
 if (isset($_GET['cancel_admin_login'])) {
     unset($_SESSION['pending_admin_login']);
@@ -66,63 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $userType = null;
     $approvalStatus = '';
 
-    if ($authStep === 'resend_verification') {
-        $identifier = sanitize($_POST['identifier'] ?? '');
-        $password = $_POST['password'] ?? '';
-        if ($identifier === '' || $password === '') {
-            $error = 'Enter your username or email and password to resend verification.';
-        } elseif (isLoginRateLimited($identifier)) {
-            $error = 'Too many attempts. Wait 15 minutes and try again.';
-        } else {
-            $pdo = getDbConnection();
-            $account = fetchOne(
-                "SELECT organizer_id AS user_id, 'organizer' AS user_type, email, password
-                 FROM Organizers_007 WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)
-                 UNION ALL
-                 SELECT attendee_id AS user_id, 'attendee' AS user_type, email, password
-                 FROM Attendees_007 WHERE LOWER(email) = LOWER(?)
-                 LIMIT 1",
-                [$identifier, $identifier, $identifier]
-            );
-            if (!$account || !password_verify($password, $account['password'])) {
-                recordLoginFailure($identifier);
-                $error = 'The account details could not be verified.';
-            } else {
-                $verifiedAt = fetchOne(
-                    $account['user_type'] === 'organizer'
-                        ? 'SELECT email_verified_at FROM Organizers_007 WHERE organizer_id = ?'
-                        : 'SELECT email_verified_at FROM Attendees_007 WHERE attendee_id = ?',
-                    [(int)$account['user_id']]
-                );
-                if (!empty($verifiedAt['email_verified_at'])) {
-                    $verificationNotice = 'Your email address is already verified. Sign in normally.';
-                } else {
-                    $pdo->beginTransaction();
-                    $pdo->prepare("UPDATE AccountTokens_007 SET consumed_at = CURRENT_TIMESTAMP
-                        WHERE user_type = ? AND user_id = ? AND purpose = 'email_verification' AND consumed_at IS NULL")
-                        ->execute([$account['user_type'], (int)$account['user_id']]);
-                    $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-                    $hash = hash('sha256', $token);
-                    $pdo->prepare("INSERT INTO AccountTokens_007 (token_hash, user_type, user_id, purpose, expires_at)
-                        VALUES (?, ?, ?, 'email_verification', CURRENT_TIMESTAMP + INTERVAL '24 hours')")
-                        ->execute([$hash, $account['user_type'], (int)$account['user_id']]);
-                    $pdo->commit();
-                    try {
-                        (new ResendMailer())->send(
-                            $account['email'],
-                            'Verify your EventMS email',
-                            '<p>Verify your EventMS account by opening this link:</p><p><a href="' . htmlspecialchars(getBaseUrl() . 'verify_email.php?token=' . rawurlencode($token)) . '">Verify email address</a></p><p>This link expires in 24 hours.</p>',
-                            'email-verification-' . $account['user_type'] . '-' . (int)$account['user_id'] . '-' . $hash
-                        );
-                        $verificationNotice = 'A new verification email has been sent. Check your inbox and spam folder.';
-                    } catch (Throwable $e) {
-                        error_log('Verification email resend failed.');
-                        $error = 'We could not send the verification email. Please contact support or try again shortly.';
-                    }
-                }
-            }
-        }
-    } elseif ($authStep === 'totp') {
+    if ($authStep === 'totp') {
         $pendingAdminLogin = $_SESSION['pending_admin_login'] ?? null;
         if (!is_array($pendingAdminLogin)
             || !isset($pendingAdminLogin['username'], $pendingAdminLogin['expires_at'], $pendingAdminLogin['attempts'])
@@ -217,51 +159,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $passwordValid = password_verify($password, $organizer['password']);
 
                         if ($passwordValid) {
-                            if (empty($organizer['email_verified_at'])) {
-                                $pendingVerification = fetchOne(
-                                    "SELECT 1 FROM AccountTokens_007
-                                     WHERE user_type = 'organizer' AND user_id = ?
-                                       AND purpose = 'email_verification'
-                                       AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
-                                     LIMIT 1",
-                                    [$organizer['organizer_id']]
-                                );
-                                if ($pendingVerification) {
-                                    $error = 'Verify your email address before signing in.';
-                                    recordLoginFailure($identifier);
-                                    $organizerAccountBlocked = true;
-                                } else {
-                                    executeQuery(
-                                        'UPDATE Organizers_007 SET email_verified_at = CURRENT_TIMESTAMP WHERE organizer_id = ?',
-                                        [$organizer['organizer_id']]
-                                    );
-                                    $organizer['email_verified_at'] = date('Y-m-d H:i:s');
-                                }
-                            }
-                            if (empty($error)) {
-                                $approvalStatus = $organizer['approval_status'] ?? 'approved';
-                                if ($approvalStatus === 'pending') {
-                                    $user = [
-                                        'id' => $organizer['organizer_id'],
-                                        'name' => $organizer['full_name'],
-                                        'email' => $organizer['email']
-                                    ];
-                                    $userType = 'organizer';
-                                } elseif ($approvalStatus === 'rejected') {
-                                    $error = 'Your account application has been rejected. Please contact support.';
-                                    $organizerAccountBlocked = true;
-                                } elseif ($approvalStatus === 'banned') {
-                                    $error = 'Your account has been banned. Please contact support for assistance.';
-                                    $organizerAccountBlocked = true;
-                                } else {
-                                    $user = [
-                                        'id' => $organizer['organizer_id'],
-                                        'name' => $organizer['full_name'],
-                                        'email' => $organizer['email']
-                                    ];
-                                    $userType = 'organizer';
-                                    error_log("Organizer login successful for: " . $organizer['username']);
-                                }
+                            $approvalStatus = $organizer['approval_status'] ?? 'approved';
+                            if ($approvalStatus === 'pending') {
+                                $user = [
+                                    'id' => $organizer['organizer_id'],
+                                    'name' => $organizer['full_name'],
+                                    'email' => $organizer['email']
+                                ];
+                                $userType = 'organizer';
+                            } elseif ($approvalStatus === 'rejected') {
+                                $error = 'Your account application has been rejected. Please contact support.';
+                                $organizerAccountBlocked = true;
+                            } elseif ($approvalStatus === 'banned') {
+                                $error = 'Your account has been banned. Please contact support for assistance.';
+                                $organizerAccountBlocked = true;
+                            } else {
+                                $user = [
+                                    'id' => $organizer['organizer_id'],
+                                    'name' => $organizer['full_name'],
+                                    'email' => $organizer['email']
+                                ];
+                                $userType = 'organizer';
+                                error_log("Organizer login successful for: " . $organizer['username']);
                             }
                         } else {
                             error_log("Password verification failed for organizer: " . $organizer['username']);
@@ -278,34 +197,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $attendee = $stmt->fetch();
 
                         if ($attendee && password_verify($password, $attendee['password'])) {
-                            if (empty($attendee['email_verified_at'])) {
-                                $pendingVerification = fetchOne(
-                                    "SELECT 1 FROM AccountTokens_007
-                                     WHERE user_type = 'attendee' AND user_id = ?
-                                       AND purpose = 'email_verification'
-                                       AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
-                                     LIMIT 1",
-                                    [$attendee['attendee_id']]
-                                );
-                                if ($pendingVerification) {
-                                    $error = 'Verify your email address before signing in.';
-                                    recordLoginFailure($identifier);
-                                } else {
-                                    executeQuery(
-                                        'UPDATE Attendees_007 SET email_verified_at = CURRENT_TIMESTAMP WHERE attendee_id = ?',
-                                        [$attendee['attendee_id']]
-                                    );
-                                }
-                            }
-                            if (empty($error)) {
-                                $user = [
-                                    'id' => $attendee['attendee_id'],
-                                    'name' => $attendee['full_name'],
-                                    'email' => $attendee['email'],
-                                    'loyalty_points' => $attendee['loyalty_points']
-                                ];
-                                $userType = 'attendee';
-                            }
+                            $user = [
+                                'id' => $attendee['attendee_id'],
+                                'name' => $attendee['full_name'],
+                                'email' => $attendee['email'],
+                                'loyalty_points' => $attendee['loyalty_points']
+                            ];
+                            $userType = 'attendee';
                         }
                     }
                 }
@@ -401,12 +299,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                         </div>
                     <?php endif; ?>
-                    <?php if (!empty($verificationNotice)): ?>
-                        <div class="alert alert-success alert-dismissible fade show" role="status">
-                            <?php echo htmlspecialchars($verificationNotice); ?>
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    <?php endif; ?>
                     
                     <?php if ($showTotpForm): ?>
                         <form method="POST" action="">
@@ -461,17 +353,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             </button>
                         </form>
 
-                        <?php if (!empty($error) && stripos($error, 'Verify your email') !== false): ?>
-                        <form method="POST" class="mt-3" action="">
-                            <?php echo csrfTokenField(); ?>
-                            <input type="hidden" name="auth_step" value="resend_verification">
-                            <label class="form-label" for="resend-identifier">Username or email</label>
-                            <input class="form-control mb-2" type="text" id="resend-identifier" name="identifier" value="<?php echo htmlspecialchars($identifier); ?>" required>
-                            <label class="form-label" for="resend-password">Password</label>
-                            <input class="form-control mb-3" type="password" id="resend-password" name="password" autocomplete="current-password" required>
-                            <button type="submit" class="btn btn-outline-primary w-100">Resend verification email</button>
-                        </form>
-                        <?php endif; ?>
 
                         <section class="organizer-signup-cta" aria-labelledby="organizer-signup-title">
                             <h2 id="organizer-signup-title">Want to host events?</h2>
