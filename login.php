@@ -148,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 } else {
                     // 2. Check Organizer credentials (username or email)
-                    $sql = "SELECT organizer_id, username, password, full_name, email, approval_status 
+                    $sql = "SELECT organizer_id, username, password, full_name, email, email_verified_at, approval_status
                             FROM Organizers_007 
                             WHERE username = :identifier OR LOWER(email) = :identifier2";
                     $stmt = $pdo->prepare($sql);
@@ -159,6 +159,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $passwordValid = password_verify($password, $organizer['password']);
 
                         if ($passwordValid) {
+                            if (empty($organizer['email_verified_at'])) {
+                                $error = 'Verify your email address before signing in.';
+                                recordLoginFailure($identifier);
+                                $organizerAccountBlocked = true;
+                            } else {
                             $approvalStatus = $organizer['approval_status'] ?? 'approved';
                             if ($approvalStatus === 'pending') {
                                 $user = [
@@ -182,6 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $userType = 'organizer';
                                 error_log("Organizer login successful for: " . $organizer['username']);
                             }
+                            }
                         } else {
                             error_log("Password verification failed for organizer: " . $organizer['username']);
                         }
@@ -189,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     // 3. Check Attendee credentials (email)
                     if ($user === null && !$organizerAccountBlocked) {
-                        $sql = "SELECT attendee_id, email, password, full_name, loyalty_points 
+                        $sql = "SELECT attendee_id, email, password, full_name, loyalty_points, email_verified_at
                                 FROM Attendees_007 
                                 WHERE LOWER(email) = :email";
                         $stmt = $pdo->prepare($sql);
@@ -197,13 +203,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $attendee = $stmt->fetch();
 
                         if ($attendee && password_verify($password, $attendee['password'])) {
-                            $user = [
-                                'id' => $attendee['attendee_id'],
-                                'name' => $attendee['full_name'],
-                                'email' => $attendee['email'],
-                                'loyalty_points' => $attendee['loyalty_points']
-                            ];
-                            $userType = 'attendee';
+                            if (empty($attendee['email_verified_at'])) {
+                                $error = 'Verify your email address before signing in.';
+                                recordLoginFailure($identifier);
+                            } else {
+                                $user = [
+                                    'id' => $attendee['attendee_id'],
+                                    'name' => $attendee['full_name'],
+                                    'email' => $attendee['email'],
+                                    'loyalty_points' => $attendee['loyalty_points']
+                                ];
+                                $userType = 'attendee';
+                            }
                         }
                     }
                 }

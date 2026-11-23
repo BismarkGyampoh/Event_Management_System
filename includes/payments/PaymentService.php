@@ -106,7 +106,7 @@ final class PaymentService
             $insert->execute([$reference, $attendeeId, $eventId, $event['organizer_id'], $promoId, $gross, $commissionBps, $commission]);
             $bookingId = (int)$insert->fetchColumn();
             $line = $this->db->prepare('INSERT INTO BookingItems_007 (booking_id, ticket_type_id, type_name_snapshot, unit_price_minor, quantity, line_total_minor) VALUES (?, ?, ?, ?, ?, ?)');
-            $line->execute([$bookingId, $ticketTypeId, $type['type_name'], $type['price_minor'], $quantity, $gross]);
+            $line->execute([$bookingId, $ticketTypeId, $type['type_name'], $type['price_minor'], $quantity, (int)$type['price_minor'] * $quantity]);
             $pay = $this->db->prepare("INSERT INTO MarketplacePayments_007 (booking_id, provider, transaction_reference, idempotency_key, amount_minor, currency) VALUES (?, 'paystack', ?, ?, ?, 'GHS')");
             $pay->execute([$bookingId, $reference, $idempotency, $gross]);
             $this->db->commit();
@@ -220,7 +220,32 @@ final class PaymentService
             }
             $providerId = (string)($verified['id'] ?? '');
             if ($providerId === '') throw new RuntimeException('Payment provider returned no transaction identifier.');
-            if ($booking['status'] !== 'pending' || strtotime($booking['expires_at']) <= time() || $liveApprovalStatus !== 'approved') {
+            $inventoryConflict = false;
+            $itemList = $this->db->prepare('SELECT * FROM BookingItems_007 WHERE booking_id = ?');
+            $itemList->execute([$booking['booking_id']]);
+            foreach ($itemList->fetchAll() as $item) {
+                $capacityUsed = $this->db->prepare("SELECT
+                    (SELECT COUNT(*) FROM Tickets_007 WHERE ticket_type_id = ? AND ticket_status NOT IN ('cancelled','expired')) +
+                    COALESCE((SELECT SUM(bi.quantity) FROM BookingItems_007 bi JOIN BookingOrders_007 b ON b.booking_id = bi.booking_id
+                        WHERE bi.ticket_type_id = ? AND b.status = 'pending' AND b.expires_at > CURRENT_TIMESTAMP), 0)");
+                $capacityUsed->execute([(int)$item['ticket_type_id'], (int)$item['ticket_type_id']]);
+                $ticketCapacity = $this->db->prepare('SELECT quantity FROM TicketTypes_007 WHERE ticket_type_id = ?');
+                $ticketCapacity->execute([(int)$item['ticket_type_id']]);
+                $allocatedQuantity = $ticketCapacity->fetchColumn();
+                if ((int)$capacityUsed->fetchColumn() > (int)$allocatedQuantity) {
+                    $inventoryConflict = true;
+                }
+            }
+            if (!empty($booking['promo_code_id'])) {
+                $promoLock = $this->db->prepare('SELECT used_count, max_uses FROM PromoCodes_007 WHERE promo_code_id = ? FOR UPDATE');
+                $promoLock->execute([(int)$booking['promo_code_id']]);
+                $promo = $promoLock->fetch();
+                if (!$promo || (int)$promo['used_count'] >= (int)$promo['max_uses']) {
+                    $inventoryConflict = true;
+                }
+            }
+            if ($booking['status'] !== 'pending' || strtotime($booking['expires_at']) <= time()
+                || $liveApprovalStatus !== 'approved' || $inventoryConflict) {
                 $p = $this->db->prepare("UPDATE MarketplacePayments_007 SET status = 'success', provider_transaction_id = ?, provider_fee_minor = ?, provider_status = 'success', verified_at = CURRENT_TIMESTAMP WHERE marketplace_payment_id = ?");
                 $p->execute([$providerId, $fee, $payment['marketplace_payment_id']]);
                 $b = $this->db->prepare("UPDATE BookingOrders_007 SET status = 'refund_pending', gateway_fee_minor = ?,
@@ -253,10 +278,13 @@ final class PaymentService
             $bookUpdate = $this->db->prepare("UPDATE BookingOrders_007 SET status = 'paid', gateway_fee_minor = ?, organizer_net_minor = gross_minor - commission_minor - ?, paid_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE booking_id = ?");
             $bookUpdate->execute([$fee, $fee, $booking['booking_id']]);
             if (!empty($booking['promo_code_id'])) {
-                $this->db->prepare("UPDATE PromoCodes_007
+                $promoUpdate = $this->db->prepare("UPDATE PromoCodes_007
                     SET used_count = used_count + 1
-                    WHERE promo_code_id = ? AND used_count < max_uses")
-                    ->execute([(int)$booking['promo_code_id']]);
+                    WHERE promo_code_id = ? AND used_count < max_uses");
+                $promoUpdate->execute([(int)$booking['promo_code_id']]);
+                if ($promoUpdate->rowCount() !== 1) {
+                    throw new RuntimeException('This promo code reached its usage limit.');
+                }
             }
             $this->syncLegacyTicketPayments((int)$booking['booking_id'], (int)$payment['marketplace_payment_id']);
             $this->queueBookingConfirmation((int)$booking['booking_id']);

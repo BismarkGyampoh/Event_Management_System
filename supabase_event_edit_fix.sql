@@ -31,6 +31,8 @@ ALTER TABLE NotificationOutbox_007 ADD CONSTRAINT notificationoutbox_007_event_t
         'event_cancelled',
         'event_updated',
         'refund_processed',
+        'refund_rejected',
+        'refund_failed',
         'checkin_confirmed'
     ));
 
@@ -47,5 +49,86 @@ BEGIN
     END IF;
 EXCEPTION WHEN undefined_table THEN
     NULL;
+END;
+$$;
+
+-- Prevent cash reservations from exceeding online reservations already held.
+DROP FUNCTION IF EXISTS BookTicket_007(INTEGER, INTEGER, VARCHAR);
+CREATE FUNCTION BookTicket_007(p_event_id INTEGER, p_attendee_id INTEGER, p_payment_method VARCHAR)
+RETURNS TABLE(ticket_id INTEGER, ticket_number VARCHAR, amount NUMERIC, booking_status VARCHAR, message TEXT)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_ticket_price NUMERIC(10, 2);
+    v_max_capacity INTEGER;
+    v_event_status VARCHAR(20);
+    v_event_date TIMESTAMP;
+    v_current_bookings BIGINT;
+    v_pending_reservations BIGINT;
+    v_active_invitations BIGINT;
+    v_new_ticket_id INTEGER;
+    v_ticket_number VARCHAR(40);
+    v_waitlist_id INTEGER;
+    v_is_invited BOOLEAN := FALSE;
+BEGIN
+    IF p_payment_method IS DISTINCT FROM 'cash' THEN
+        RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::NUMERIC, 'Error'::VARCHAR,
+            'Only pay-in-person bookings are available.'::TEXT;
+        RETURN;
+    END IF;
+    PERFORM ExpireReservations_007();
+    SELECT e.ticket_price, e.max_capacity, e.event_status, e.event_date
+    INTO v_ticket_price, v_max_capacity, v_event_status, v_event_date
+    FROM Events_007 e WHERE e.event_id = p_event_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::NUMERIC, 'Error'::VARCHAR, 'Event not found.'::TEXT;
+        RETURN;
+    END IF;
+    IF v_event_status <> 'published' OR v_event_date <= CURRENT_TIMESTAMP THEN
+        RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::NUMERIC, 'Error'::VARCHAR, 'Event is not available for booking.'::TEXT;
+        RETURN;
+    END IF;
+    IF EXISTS (SELECT 1 FROM Tickets_007 WHERE event_id = p_event_id AND attendee_id = p_attendee_id
+        AND ticket_status NOT IN ('cancelled', 'expired')) THEN
+        RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::NUMERIC, 'Error'::VARCHAR,
+            'You already have an active booking for this event.'::TEXT;
+        RETURN;
+    END IF;
+    SELECT waitlist_id INTO v_waitlist_id FROM EventWaitlist_007
+    WHERE event_id = p_event_id AND attendee_id = p_attendee_id
+      AND status = 'invited' AND invite_expires_at > CURRENT_TIMESTAMP FOR UPDATE;
+    v_is_invited := FOUND;
+    SELECT COUNT(*) INTO v_current_bookings FROM Tickets_007
+    WHERE event_id = p_event_id AND ticket_status NOT IN ('cancelled', 'expired');
+    SELECT COALESCE(SUM(bi.quantity), 0) INTO v_pending_reservations
+    FROM BookingItems_007 bi JOIN BookingOrders_007 b ON b.booking_id = bi.booking_id
+    WHERE b.event_id = p_event_id AND b.status = 'pending' AND b.expires_at > CURRENT_TIMESTAMP;
+    SELECT COUNT(*) INTO v_active_invitations FROM EventWaitlist_007
+    WHERE event_id = p_event_id AND status = 'invited' AND invite_expires_at > CURRENT_TIMESTAMP;
+    IF v_current_bookings + v_pending_reservations + v_active_invitations -
+       (CASE WHEN v_is_invited THEN 1 ELSE 0 END) >= v_max_capacity THEN
+        RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::NUMERIC, 'Error'::VARCHAR, 'Event is fully booked.'::TEXT;
+        RETURN;
+    END IF;
+    IF v_is_invited THEN
+        UPDATE EventWaitlist_007 SET status = 'converted' WHERE waitlist_id = v_waitlist_id;
+    END IF;
+    v_ticket_number := 'TKT-' || p_event_id || '-' ||
+        TO_CHAR(CLOCK_TIMESTAMP(), 'YYYYMMDDHH24MISSMS') || '-' ||
+        LPAD(FLOOR(RANDOM() * 1000000)::INTEGER::TEXT, 6, '0');
+    INSERT INTO Tickets_007 (event_id, attendee_id, ticket_number, ticket_status, expires_at)
+    VALUES (p_event_id, p_attendee_id, v_ticket_number, 'booked', CURRENT_TIMESTAMP + INTERVAL '24 hours')
+    RETURNING Tickets_007.ticket_id INTO v_new_ticket_id;
+    INSERT INTO Payments_007 (ticket_id, attendee_id, amount, payment_method, payment_status)
+    VALUES (v_new_ticket_id, p_attendee_id, v_ticket_price, 'cash', 'pending');
+    RETURN QUERY SELECT v_new_ticket_id, v_ticket_number, v_ticket_price, 'Success'::VARCHAR,
+        'Booking reserved. Payment is pending and your ticket becomes valid after the organizer confirms payment.'::TEXT;
+EXCEPTION WHEN unique_violation THEN
+    RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::NUMERIC, 'Error'::VARCHAR,
+        'You already have an active booking for this event.'::TEXT;
+WHEN OTHERS THEN
+    RAISE LOG 'BookTicket_007 failed: %', SQLERRM;
+    RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::NUMERIC, 'Error'::VARCHAR,
+        'Booking could not be completed. Please try again.'::TEXT;
 END;
 $$;

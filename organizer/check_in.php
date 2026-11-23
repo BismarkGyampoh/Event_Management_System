@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ticketInfo = fetchOne("
                 SELECT t.ticket_id, t.ticket_number, t.ticket_status, t.booking_date,
                        a.full_name as attendee_name, a.email as attendee_email,
-                       e.event_id, e.event_name, e.event_date, e.event_status, e.ticket_price,
+                       e.event_id, e.event_name, e.event_date, e.end_date, e.event_status, e.ticket_price,
                        v.venue_name,
                        p.amount as payment_amount, p.payment_status
                 FROM Tickets_007 t
@@ -68,6 +68,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $selectedEventId = $ticketInfo['event_id'];
                 if ($ticketInfo['event_status'] !== 'published') {
                     $message = 'This event is cancelled or closed. The ticket cannot be used for entry.';
+                    $messageType = 'danger';
+                } elseif (strtotime($ticketInfo['event_date']) > time()) {
+                    $message = 'Check-in is not available before the event starts.';
+                    $messageType = 'danger';
+                } elseif (!empty($ticketInfo['end_date']) && strtotime($ticketInfo['end_date']) < time()) {
+                    $message = 'This event has ended and can no longer accept check-ins.';
                     $messageType = 'danger';
                 } elseif ($ticketInfo['ticket_status'] === 'checked_in') {
                     $message = 'This ticket has already been checked in!';
@@ -87,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Verify ticket belongs to organizer's event
             $ticket = fetchOne("
                 SELECT t.ticket_id, t.ticket_number, t.ticket_status, t.booking_id,
-                       e.event_name, e.event_id, e.event_status, a.full_name as attendee_name,
+                       e.event_name, e.event_id, e.event_status, e.event_date, e.end_date, a.full_name as attendee_name,
                        p.payment_status
                 FROM Tickets_007 t
                 INNER JOIN Events_007 e ON t.event_id = e.event_id
@@ -99,6 +105,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($ticket) {
                 if ($ticket['event_status'] !== 'published') {
                     $message = 'This event is cancelled or closed. The ticket cannot be used for entry.';
+                    $messageType = 'danger';
+                } elseif (strtotime($ticket['event_date']) > time()) {
+                    $message = 'Check-in is not available before the event starts.';
+                    $messageType = 'danger';
+                } elseif (!empty($ticket['end_date']) && strtotime($ticket['end_date']) < time()) {
+                    $message = 'This event has ended and can no longer accept check-ins.';
                     $messageType = 'danger';
                 } elseif ($ticket['ticket_status'] === 'checked_in') {
                     $message = 'Ticket already checked in!';
@@ -120,16 +132,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                               AND EXISTS (
                                   SELECT 1 FROM Events_007 e
                                   WHERE e.event_id = t.event_id AND e.organizer_id = :organizer_id
-                                    AND e.event_status = 'published' AND e.event_date > CURRENT_TIMESTAMP
+                                    AND e.event_status = 'published'
+                                    AND e.event_date <= CURRENT_TIMESTAMP
+                                    AND (e.end_date IS NULL OR e.end_date >= CURRENT_TIMESTAMP)
                               )
                         ";
                         $pdo = getDbConnection();
                         $pdo->beginTransaction();
-                        $eventLock = fetchOne('SELECT event_status, event_date FROM Events_007 WHERE event_id = :event_id AND organizer_id = :organizer_id FOR UPDATE', [
+                        $eventLock = fetchOne('SELECT event_status, event_date, end_date FROM Events_007 WHERE event_id = :event_id AND organizer_id = :organizer_id FOR UPDATE', [
                             ':event_id' => $ticket['event_id'], ':organizer_id' => $organizerId
                         ]);
                         if (!$eventLock || $eventLock['event_status'] !== 'published'
-                            || strtotime($eventLock['event_date']) <= time()) {
+                            || strtotime($eventLock['event_date']) > time()
+                            || (!empty($eventLock['end_date']) && strtotime($eventLock['end_date']) < time())) {
                             throw new RuntimeException('This event is closed and cannot accept check-ins.');
                         }
                         $stmt = $pdo->prepare($sql);

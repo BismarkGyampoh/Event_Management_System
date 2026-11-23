@@ -22,6 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE booking_id = ? AND ticket_status IN ('confirmed', 'checked_in', 'used'))
                         AND payment_method = 'online' AND payment_status = 'refund_pending'")->execute([$bookingId]);
                 $pdo->commit();
+                $pdo->prepare("INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
+                    VALUES ('refund_rejected', ?, ?) ON CONFLICT (idempotency_key) DO NOTHING")
+                    ->execute([$bookingId, 'refund-rejected-' . $bookingId]);
                 logAuditAction(getCurrentUserId(), 'admin', 'UPDATE', 'PaymentRefunds_007', $refundId, [], ['status' => 'rejected']);
                 $message = 'Refund request rejected.';
             } else {

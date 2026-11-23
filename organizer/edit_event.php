@@ -75,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && $coverFile['tmp_name'] !== '';
         $coverMissing = empty($event['cover_image_path']) && !$coverProvided;
         $ticketsSold = fetchOne("SELECT COUNT(*) AS count FROM Tickets_007 WHERE event_id = :event_id AND ticket_status NOT IN ('cancelled', 'expired')", [':event_id' => $eventId]);
+        $ticketAllocation = fetchOne("SELECT COALESCE(SUM(quantity), 0) AS allocated FROM TicketTypes_007 WHERE event_id = :event_id AND is_active = TRUE", [':event_id' => $eventId]);
         $currentStatusAllowsPast = in_array($eventStatus, ['draft', 'completed', 'cancelled'], true);
         $ghanaNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Accra')))->format('Y-m-d H:i:s');
         $originalEventDate = date('Y-m-d H:i:s', strtotime($event['event_date']));
@@ -95,6 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             || $ticketPrice === false || $ticketPrice < 0
             || $maxCapacity === false || $maxCapacity < 1 || $maxCapacity > (int)$venue['capacity']
             || $maxCapacity < (int)($ticketsSold['count'] ?? 0)
+            || $maxCapacity < (int)($ticketAllocation['allocated'] ?? 0)
             || !in_array($eventStatus, ['draft', 'published', 'cancelled', 'completed'], true)
             || (!$currentStatusAllowsPast && !$publishedStartAllowed)) {
             $message = 'Enter valid event details. Capacity must fit the venue and existing bookings; a newly published event needs a future start time.';
@@ -112,18 +114,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 if ($writeApprovalStatus === 'pending') $eventStatus = 'draft';
                 $newCoverImagePath = saveEventCoverUpload($_FILES['cover_image'] ?? null);
-                $insertVenue = $pdo->prepare(
-                    'INSERT INTO Venues_007 (venue_name, address, city, capacity)
-                     VALUES (?, ?, ?, ?) RETURNING venue_id'
-                );
-                $insertVenue->execute([$venueName, $venueAddress, $venueCity, $venueCapacity]);
-                $venueId = (int)$insertVenue->fetchColumn();
                 $oldData = fetchOne('SELECT * FROM Events_007 WHERE event_id = :event_id AND organizer_id = :organizer_id FOR UPDATE', [
                     ':event_id' => $eventId, ':organizer_id' => $organizerId
                 ]);
                 if (!$oldData) {
                     throw new RuntimeException('Event not found or no longer belongs to your account.');
                 }
+                $venueId = (int)$oldData['venue_id'];
+                $updateVenue = $pdo->prepare(
+                    'UPDATE Venues_007 SET venue_name = ?, address = ?, city = ?, capacity = ? WHERE venue_id = ?'
+                );
+                $updateVenue->execute([$venueName, $venueAddress, $venueCity, $venueCapacity, $venueId]);
                 $lockedBookingCount = fetchOne("SELECT COUNT(*) AS count FROM Tickets_007 WHERE event_id = :event_id AND ticket_status NOT IN ('cancelled', 'expired')", [':event_id' => $eventId]);
                 if ($maxCapacity < (int)($lockedBookingCount['count'] ?? 0)) {
                     throw new RuntimeException('Capacity cannot be lower than the number of active bookings.');
@@ -169,6 +170,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $params[':recurrence_end'] = $recurrenceEndDate;
                 }
                 $stmt->execute($params);
+                $pdo->prepare("UPDATE TicketTypes_007
+                    SET price_minor = ROUND(CAST(? AS NUMERIC) * 100)::BIGINT
+                    WHERE event_id = ? AND type_name = 'General Admission'")
+                    ->execute([(string)$ticketPrice, $eventId]);
                 
                 if ($eventStatus === 'cancelled' && $oldData['event_status'] !== 'cancelled') {
                     $pdo->prepare("INSERT INTO PaymentRefunds_007 (marketplace_payment_id, requested_by, amount_minor, reason)

@@ -121,6 +121,9 @@ try {
                 WHERE ticket_id IN (SELECT ticket_id FROM Tickets_007 WHERE booking_id = ? AND ticket_status IN ('confirmed', 'checked_in', 'used'))
                     AND payment_method = 'online' AND payment_status = 'refund_pending'")
                 ->execute([$refundRow['booking_id']]);
+            $pdo->prepare("INSERT INTO NotificationOutbox_007 (event_type, booking_id, idempotency_key)
+                VALUES ('refund_failed', ?, ?) ON CONFLICT (idempotency_key) DO NOTHING")
+                ->execute([$refundRow['booking_id'], 'refund-failed-' . (int)$refundRow['booking_id']]);
         }
         $pdo->commit();
         $status = 'processed';

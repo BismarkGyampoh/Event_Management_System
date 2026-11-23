@@ -117,6 +117,29 @@ $run('Technical failures become simple user notifications', function (): void {
     );
 });
 
+$run('Promo checkout snapshot uses undiscounted line totals', function (): void {
+    $paymentService = file_get_contents(__DIR__ . '/../includes/payments/PaymentService.php');
+    if (!is_string($paymentService) || strpos($paymentService, '(int)$type[\'price_minor\'] * $quantity') === false) {
+        throw new RuntimeException('Payment line totals are not snapshot safely');
+    }
+});
+
+$run('Cash booking migration counts pending online reservations', function (): void {
+    $setup = file_get_contents(__DIR__ . '/../database_setup_postgresql.sql');
+    if (!is_string($setup) || strpos($setup, 'v_pending_reservations') === false
+        || strpos($setup, 'BookingItems_007 bi') === false) {
+        throw new RuntimeException('Cash reservation capacity migration is missing');
+    }
+});
+
+$run('Check-in migration permits events during their scheduled window', function (): void {
+    $checkIn = file_get_contents(__DIR__ . '/../organizer/check_in.php');
+    if (!is_string($checkIn) || strpos($checkIn, 'e.event_date <= CURRENT_TIMESTAMP') === false
+        || strpos($checkIn, 'e.end_date IS NULL OR e.end_date >= CURRENT_TIMESTAMP') === false) {
+        throw new RuntimeException('Check-in scheduled window is missing');
+    }
+});
+
 $run('Database migration includes feature tables', function (): void {
     $sql = file_get_contents(__DIR__ . '/../database_setup_postgresql.sql');
     foreach ([

@@ -57,6 +57,14 @@ for ($i = 0; $i < $batchSize; $i++) {
                 $subject = 'Your EventMS refund status changed';
                 $body .= '<p>The refund for <strong>' . $event . '</strong> was processed or rejected. Reference: <strong>' . $reference . '</strong></p>';
                 break;
+            case 'refund_rejected':
+                $subject = 'Refund request not approved';
+                $body .= '<p>The refund request for <strong>' . $event . '</strong> was not approved. Reference: <strong>' . $reference . '</strong></p>';
+                break;
+            case 'refund_failed':
+                $subject = 'Refund could not be completed';
+                $body .= '<p>The refund for <strong>' . $event . '</strong> could not be completed. It needs administrator review. Reference: <strong>' . $reference . '</strong></p>';
+                break;
             case 'checkin_confirmed':
                 $subject = 'Check-in confirmed';
                 $body .= '<p>Your check-in for <strong>' . $event . '</strong> was confirmed.</p>';
