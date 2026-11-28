@@ -206,43 +206,60 @@ $usedHomeImages = [];
                 </div>
             <?php else: ?>
                 <div class="row g-4">
-                    <?php foreach ($upcomingEvents as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedHomeImages, $event['event_category'] ?? null); ?>
+                    <?php foreach ($upcomingEvents as $event):
+                        $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedHomeImages, $event['event_category'] ?? null);
+                        $eventDateValue = date('Y-m-d', strtotime($event['event_date']));
+                        $eventAvailableSeats = max(0, (int)($event['available_tickets'] ?? 0));
+                        $eventCapacity = max(0, (int)($event['max_capacity'] ?? 0));
+                        $eventStatus = $eventAvailableSeats > 0 ? 'upcoming' : 'soldout';
+                        $eventPrice = (float)($event['ticket_price'] ?? 0);
+                        $eventVenue = ($event['venue_name'] ?? '') . ' · ' . ($event['city'] ?? '');
+                    ?>
                         <div class="col-xl-4 col-md-6">
-                            <a href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="card h-100 border-0 shadow-sm event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <a href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . (int)$event['event_id'], ENT_QUOTES, 'UTF-8'); ?>" class="card h-100 border-0 shadow-sm event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                               data-event-id="<?php echo htmlspecialchars((string)(int)$event['event_id'], ENT_QUOTES, 'UTF-8'); ?>"
+                               data-title="<?php echo htmlspecialchars($event['event_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                               data-category="<?php echo htmlspecialchars($event['event_category'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                               data-date="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>"
+                               data-status="<?php echo htmlspecialchars($eventStatus, ENT_QUOTES, 'UTF-8'); ?>"
+                               data-venue="<?php echo htmlspecialchars($eventVenue, ENT_QUOTES, 'UTF-8'); ?>"
+                               data-price="<?php echo htmlspecialchars(number_format($eventPrice, 2, '.', ''), ENT_QUOTES, 'UTF-8'); ?>"
+                               data-seats-left="<?php echo htmlspecialchars((string)$eventAvailableSeats, ENT_QUOTES, 'UTF-8'); ?>"
+                               data-seats-total="<?php echo htmlspecialchars((string)$eventCapacity, ENT_QUOTES, 'UTF-8'); ?>">
                                 <div class="event-card-media">
-                                    <img class="event-card-image" src="<?php echo htmlspecialchars($eventCardImage); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'an upcoming event'); ?>" width="640" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-                                    <time class="event-date-chip" datetime="<?php echo htmlspecialchars(date('Y-m-d', strtotime($event['event_date']))); ?>">
-                                        <span><?php echo htmlspecialchars(date('M', strtotime($event['event_date']))); ?></span>
-                                        <strong><?php echo htmlspecialchars(date('d', strtotime($event['event_date']))); ?></strong>
+                                    <img class="event-card-image" src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'an upcoming event', ENT_QUOTES, 'UTF-8'); ?>" width="640" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                    <time class="event-date-chip" datetime="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>">
+                                        <span><?php echo htmlspecialchars(date('M', strtotime($event['event_date'])), ENT_QUOTES, 'UTF-8'); ?></span>
+                                        <strong><?php echo htmlspecialchars(date('d', strtotime($event['event_date'])), ENT_QUOTES, 'UTF-8'); ?></strong>
                                     </time>
                                 </div>
                                 <div class="card-header event-card-location">
                                     <span class="badge bg-light text-dark">
-                                        <i class="fas fa-map-marker-alt me-1"></i><?php echo htmlspecialchars($event['city']); ?>
+                                        <i class="fas fa-map-marker-alt me-1"></i><?php echo htmlspecialchars($event['city'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
                                     </span>
                                 </div>
                                 <div class="card-body">
-                                    <h2 class="card-title fw-bold"><?php echo htmlspecialchars($event['event_name']); ?></h2>
-                                    <span class="event-category-label"><?php echo htmlspecialchars($event['event_category'] ?? 'Other'); ?></span>
+                                    <h2 class="card-title fw-bold"><?php echo htmlspecialchars($event['event_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?></h2>
+                                    <span class="event-category-label"><?php echo htmlspecialchars($event['event_category'] ?? 'Other', ENT_QUOTES, 'UTF-8'); ?></span>
                                     <p class="text-muted small mb-2">
-                                        <i class="fas fa-user me-1"></i>By <?php echo htmlspecialchars($event['organizer_name']); ?>
+                                        <i class="fas fa-user me-1"></i>By <?php echo htmlspecialchars($event['organizer_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
                                     </p>
                                     <p class="text-muted small mb-2">
-                                        <i class="fas fa-map-pin me-1"></i><?php echo htmlspecialchars($event['venue_name']); ?>
+                                        <i class="fas fa-map-pin me-1"></i><?php echo htmlspecialchars($event['venue_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
                                     </p>
                                     <p class="text-primary fw-bold mb-2">
-                                        <i class="fas fa-calendar me-1"></i><?php echo formatDate($event['event_date']); ?>
+                                        <i class="fas fa-calendar me-1"></i><?php echo htmlspecialchars(formatDate($event['event_date']), ENT_QUOTES, 'UTF-8'); ?>
                                     </p>
-                                    <p class="card-text small"><?php echo truncateText($event['event_description'] ?? '', 80); ?></p>
+                                    <p class="card-text small"><?php echo htmlspecialchars(truncateText($event['event_description'] ?? '', 80), ENT_QUOTES, 'UTF-8'); ?></p>
                                 </div>
                                 <div class="card-footer bg-white border-top-0">
                                     <div class="d-flex justify-content-between align-items-center">
-                                        <span class="fw-bold text-primary"><?php echo (float)$event['ticket_price'] <= 0 ? 'Free' : 'From ' . htmlspecialchars(formatCurrency($event['ticket_price'])); ?></span>
-                                        <span class="badge <?php echo $event['available_tickets'] > 0 ? 'bg-success' : 'bg-danger'; ?>">
-                                            <?php echo $event['available_tickets'] > 0 ? $event['available_tickets'] . ' available' : 'Sold Out'; ?>
+                                        <span class="fw-bold text-primary"><?php echo htmlspecialchars($eventPrice <= 0 ? 'Free' : formatCurrency($eventPrice), ENT_QUOTES, 'UTF-8'); ?></span>
+                                        <span class="badge <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'bg-success' : 'bg-danger', ENT_QUOTES, 'UTF-8'); ?>">
+                                            <?php echo htmlspecialchars($eventAvailableSeats . ' / ' . $eventCapacity . ' seats left', ENT_QUOTES, 'UTF-8'); ?>
                                         </span>
                                     </div>
-                                        <?php if ($event['available_tickets'] > 0): ?>
+                                        <?php if ($eventAvailableSeats > 0): ?>
                                         <span class="btn btn-primary w-100 mt-2">View event <span aria-hidden="true">↗</span></span>
                                     <?php else: ?>
                                         <span class="btn btn-secondary w-100 mt-2">Sold Out</span>
@@ -268,23 +285,46 @@ $usedHomeImages = [];
                 <a href="<?php echo getBaseUrl(); ?>browse_events.php" class="btn btn-outline-primary">Discover more <span aria-hidden="true">↗</span></a>
             </div>
             <div class="row g-4">
-                <?php foreach ($trendingEvents as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedHomeImages, $event['event_category'] ?? null); ?>
+                <?php foreach ($trendingEvents as $event):
+                    $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedHomeImages, $event['event_category'] ?? null);
+                    $eventDateValue = date('Y-m-d', strtotime($event['event_date']));
+                    $eventAvailableSeats = max(0, (int)($event['available_tickets'] ?? 0));
+                    $eventCapacity = max(0, (int)($event['max_capacity'] ?? 0));
+                    $eventStatus = $eventAvailableSeats > 0 ? 'upcoming' : 'soldout';
+                    $eventPrice = (float)($event['ticket_price'] ?? 0);
+                    $eventVenue = ($event['venue_name'] ?? '') . ' · ' . ($event['city'] ?? '');
+                ?>
                     <div class="col-xl-4 col-md-6">
-                        <a href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="card h-100 event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
+                        <a href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . (int)$event['event_id'], ENT_QUOTES, 'UTF-8'); ?>" class="card h-100 event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                           data-event-id="<?php echo htmlspecialchars((string)(int)$event['event_id'], ENT_QUOTES, 'UTF-8'); ?>"
+                           data-title="<?php echo htmlspecialchars($event['event_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                           data-category="<?php echo htmlspecialchars($event['event_category'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                           data-date="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>"
+                           data-status="<?php echo htmlspecialchars($eventStatus, ENT_QUOTES, 'UTF-8'); ?>"
+                           data-venue="<?php echo htmlspecialchars($eventVenue, ENT_QUOTES, 'UTF-8'); ?>"
+                           data-price="<?php echo htmlspecialchars(number_format($eventPrice, 2, '.', ''), ENT_QUOTES, 'UTF-8'); ?>"
+                           data-seats-left="<?php echo htmlspecialchars((string)$eventAvailableSeats, ENT_QUOTES, 'UTF-8'); ?>"
+                           data-seats-total="<?php echo htmlspecialchars((string)$eventCapacity, ENT_QUOTES, 'UTF-8'); ?>">
                             <div class="event-card-media">
                                 <img class="event-card-image" src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'an upcoming event'); ?>" width="640" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-                                <time class="event-date-chip" datetime="<?php echo htmlspecialchars(date('Y-m-d', strtotime($event['event_date']))); ?>">
-                                    <span><?php echo htmlspecialchars(date('M', strtotime($event['event_date']))); ?></span>
-                                    <strong><?php echo htmlspecialchars(date('d', strtotime($event['event_date']))); ?></strong>
+                                <time class="event-date-chip" datetime="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <span><?php echo htmlspecialchars(date('M', strtotime($event['event_date'])), ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <strong><?php echo htmlspecialchars(date('d', strtotime($event['event_date'])), ENT_QUOTES, 'UTF-8'); ?></strong>
                                 </time>
                             </div>
                             <div class="card-body">
-                                <span class="event-category-label"><?php echo htmlspecialchars($event['event_category'] ?? 'Other'); ?></span>
-                                <h3 class="card-title"><?php echo htmlspecialchars($event['event_name']); ?></h3>
-                                <p class="text-muted small"><?php echo htmlspecialchars($event['venue_name']); ?> · <?php echo htmlspecialchars($event['city']); ?></p>
+                                <span class="event-category-label"><?php echo htmlspecialchars($event['event_category'] ?? 'Other', ENT_QUOTES, 'UTF-8'); ?></span>
+                                <h3 class="card-title"><?php echo htmlspecialchars($event['event_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?></h3>
+                                <p class="text-muted small"><?php echo htmlspecialchars($eventVenue, ENT_QUOTES, 'UTF-8'); ?></p>
                                 <div class="d-flex justify-content-between align-items-center mt-3">
-                                    <span class="fw-bold text-primary"><?php echo (float)$event['ticket_price'] <= 0 ? 'Free' : 'From ' . htmlspecialchars(formatCurrency($event['ticket_price'])); ?></span>
-                                    <span class="popular-event-proof"><?php echo number_format((int)$event['recent_ticket_sales']); ?> tickets · 30 days</span>
+                                    <span class="fw-bold text-primary"><?php echo htmlspecialchars($eventPrice <= 0 ? 'Free' : formatCurrency($eventPrice), ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <span class="popular-event-proof"><?php echo htmlspecialchars(number_format((int)$event['recent_ticket_sales']), ENT_QUOTES, 'UTF-8'); ?> tickets · 30 days</span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-2">
+                                    <span class="text-muted small">Seats left</span>
+                                    <span class="badge <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'bg-success' : 'bg-danger', ENT_QUOTES, 'UTF-8'); ?>">
+                                        <?php echo htmlspecialchars($eventAvailableSeats . ' / ' . $eventCapacity, ENT_QUOTES, 'UTF-8'); ?>
+                                    </span>
                                 </div>
                             </div>
                         </a>
