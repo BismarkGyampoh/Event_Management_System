@@ -1,8 +1,10 @@
 /* EventMS progressive enhancements. Every page remains usable without JavaScript. */
 document.addEventListener('DOMContentLoaded', function () {
+  document.body.classList.add('js-enabled');
   replaceLegacyIcons();
   initializeEventImageFallbacks();
   initializeCoverPreviews();
+  initializeTicketCheckout();
   initializeEventDateFields();
   initializeLoadingRegions();
   document.querySelectorAll('.btn-close:not([aria-label])').forEach(function (button) { button.setAttribute('aria-label', 'Close'); });
@@ -10,18 +12,65 @@ document.addEventListener('DOMContentLoaded', function () {
   var menuButton = document.querySelector('.menu-toggle');
   var navigation = document.querySelector('.primary-nav');
   if (menuButton && navigation) {
+    function closePrimaryNavigation(returnFocus) {
+      navigation.classList.remove('is-open');
+      document.body.classList.remove('navigation-open');
+      menuButton.setAttribute('aria-expanded', 'false');
+      menuButton.setAttribute('aria-label', 'Open navigation');
+      if (returnFocus) menuButton.focus();
+    }
+
     menuButton.addEventListener('click', function () {
       var open = menuButton.getAttribute('aria-expanded') !== 'true';
       menuButton.setAttribute('aria-expanded', String(open));
       menuButton.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
       navigation.classList.toggle('is-open', open);
+      document.body.classList.toggle('navigation-open', open);
     });
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && navigation.classList.contains('is-open')) {
-        navigation.classList.remove('is-open');
-        menuButton.setAttribute('aria-expanded', 'false');
-        menuButton.focus();
+        closePrimaryNavigation(true);
       }
+    });
+    document.addEventListener('click', function (event) {
+      if (navigation.classList.contains('is-open') && !navigation.contains(event.target) && !menuButton.contains(event.target)) {
+        closePrimaryNavigation(false);
+      }
+    });
+    navigation.addEventListener('click', function (event) {
+      if (event.target.closest('a')) closePrimaryNavigation(false);
+    });
+  }
+
+  var workspaceButton = document.querySelector('.workspace-toggle');
+  var workspaceNavigation = document.getElementById('sidebarMenu');
+  if (workspaceButton && workspaceNavigation) {
+    document.body.classList.add('has-workspace-nav');
+    workspaceButton.hidden = false;
+    function closeWorkspaceNavigation(returnFocus) {
+      workspaceNavigation.classList.remove('is-drawer-open');
+      document.body.classList.remove('workspace-open');
+      workspaceButton.setAttribute('aria-expanded', 'false');
+      workspaceButton.setAttribute('aria-label', 'Open workspace navigation');
+      if (returnFocus) workspaceButton.focus();
+    }
+    workspaceButton.addEventListener('click', function () {
+      var open = workspaceButton.getAttribute('aria-expanded') !== 'true';
+      workspaceButton.setAttribute('aria-expanded', String(open));
+      workspaceButton.setAttribute('aria-label', open ? 'Close workspace navigation' : 'Open workspace navigation');
+      workspaceNavigation.classList.toggle('is-drawer-open', open);
+      document.body.classList.toggle('workspace-open', open);
+    });
+    workspaceNavigation.addEventListener('click', function (event) {
+      if (event.target.closest('a')) closeWorkspaceNavigation(false);
+    });
+    document.addEventListener('click', function (event) {
+      if (document.body.classList.contains('workspace-open') && !workspaceNavigation.contains(event.target) && !workspaceButton.contains(event.target)) {
+        closeWorkspaceNavigation(false);
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && document.body.classList.contains('workspace-open')) closeWorkspaceNavigation(true);
     });
   }
 
@@ -32,6 +81,22 @@ document.addEventListener('DOMContentLoaded', function () {
       var open = button.getAttribute('aria-expanded') !== 'true';
       button.setAttribute('aria-expanded', String(open));
       menu.hidden = !open;
+    });
+    button.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        button.setAttribute('aria-expanded', 'true');
+        menu.hidden = false;
+        var firstLink = menu.querySelector('a');
+        if (firstLink) firstLink.focus();
+      }
+    });
+    menu.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        menu.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.focus();
+      }
     });
     document.addEventListener('click', function (event) {
       if (!button.parentElement.contains(event.target)) {
@@ -200,6 +265,56 @@ function initializeEventDateFields() {
 
     start.addEventListener('change', syncEndMinimum);
     syncEndMinimum();
+  });
+}
+
+function initializeTicketCheckout() {
+  document.querySelectorAll('[data-ticket-checkout]').forEach(function (form) {
+    var typeSelect = form.querySelector('select[name="ticket_type_id"]');
+    var quantity = form.querySelector('input[name="quantity"]');
+    var subtotal = form.querySelector('[data-checkout-subtotal]');
+    if (!typeSelect || !quantity || !subtotal) return;
+    var quantityControls = quantity.closest('.checkout-quantity');
+    if (quantityControls) {
+      [-1, 1].forEach(function (step) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.quantityAdjust = String(step);
+        button.setAttribute('aria-label', step < 0 ? 'Remove one ticket' : 'Add one ticket');
+        button.textContent = step < 0 ? '−' : '+';
+        if (step < 0) quantityControls.insertBefore(button, quantity);
+        else quantityControls.appendChild(button);
+      });
+    }
+
+    function updateSubtotal() {
+      var selectedOption = typeSelect.options[typeSelect.selectedIndex];
+      var priceMinor = Number(selectedOption && selectedOption.dataset.priceMinor);
+      var count = Number(quantity.value);
+      var totalMinor = Number.isFinite(priceMinor) && Number.isFinite(count) ? priceMinor * count : 0;
+      subtotal.textContent = 'GH₵ ' + (totalMinor / 100).toFixed(2);
+    }
+
+    form.querySelectorAll('[data-quantity-adjust]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var minimum = Number(quantity.min) || 1;
+        var maximum = Number(quantity.max) || 10;
+        var current = Number(quantity.value) || minimum;
+        quantity.value = String(Math.min(maximum, Math.max(minimum, current + Number(button.dataset.quantityAdjust))));
+        quantity.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+
+    typeSelect.addEventListener('change', updateSubtotal);
+    quantity.addEventListener('input', updateSubtotal);
+    quantity.addEventListener('change', function () {
+      var minimum = Number(quantity.min) || 1;
+      var maximum = Number(quantity.max) || 10;
+      var current = Number(quantity.value);
+      if (Number.isFinite(current)) quantity.value = String(Math.min(maximum, Math.max(minimum, current)));
+      updateSubtotal();
+    });
+    updateSubtotal();
   });
 }
 

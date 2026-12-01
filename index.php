@@ -65,6 +65,11 @@ try {
 }
 $usedHomeImages = [];
 $events = array_merge($upcomingEvents, $trendingEvents);
+$homeCategoryCounts = [];
+foreach ($events as $homeCategoryEvent) {
+    $homeCategoryName = (string)($homeCategoryEvent['event_category'] ?? 'Other');
+    $homeCategoryCounts[$homeCategoryName] = ($homeCategoryCounts[$homeCategoryName] ?? 0) + 1;
+}
 
 ?>
 <!DOCTYPE html>
@@ -76,118 +81,115 @@ $events = array_merge($upcomingEvents, $trendingEvents);
     <meta name="description" content="Find live music, local gatherings and good things to do around Ghana with EventMS.">
     <title><?php echo htmlspecialchars($pageTitle); ?></title>
     <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
-<link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <script>
-        globalThis.tailwind = globalThis.tailwind || {};
-        globalThis.tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: '#D95D39',
-                        'on-primary': '#141413',
-                        'primary-hover': '#C8512E',
-                        'primary-soft': '#FFEDE8',
-                        'primary-text': '#A73918',
-                        surface: '#F8F8F6',
-                        'surface-card': '#FFFFFF',
-                        'surface-subtle': '#F3F0EE',
-                        'on-surface': '#141413',
-                        'on-surface-variant': '#5F5E5D',
-                        outline: '#787775',
-                        'outline-variant': '#E2E2DF',
-                        'ink-inverse': '#FFFFFF',
-                        success: '#1E6B43',
-                        'success-soft': '#E9F5EE',
-                        error: '#BA1A1A',
-                        'error-soft': '#FFDAD6',
-                    },
-                    spacing: {
-                        xs: '4px',
-                        sm: '8px',
-                        md: '12px',
-                        lg: '16px',
-                        xl: '24px',
-                        '2xl': '32px',
-                        '3xl': '48px',
-                    },
-                    fontFamily: {
-                        headline: ['Inter', 'sans-serif'],
-                        title: ['Inter', 'sans-serif'],
-                        body: ['Inter', 'sans-serif'],
-                        label: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
-                },
-            },
-        };
-    </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
 <body>
     <?php include __DIR__ . '/includes/header.php'; ?>
 
-    <main id="main-content" class="min-h-screen bg-surface text-on-surface font-body antialiased">
-        <div class="max-w-7xl mx-auto w-full px-lg md:px-xl py-2xl flex flex-col gap-xl">
-            <section aria-labelledby="directory-heading" class="flex flex-col md:flex-row md:items-end justify-between gap-md pb-lg border-b border-outline-variant">
-                <div class="flex flex-col gap-xs">
-                    <h1 id="directory-heading" class="text-3xl md:text-4xl font-bold tracking-tight">Event Directory</h1>
-                    <p class="text-sm text-on-surface-variant">Verified live music, technical meetups, workshops, and civic gatherings across Ghana.</p>
+    <main id="main-content" class="home-page">
+        <div class="wrap home-page__inner">
+            <section class="home-hero" aria-labelledby="directory-heading">
+                <div class="home-hero__copy">
+                    <p class="home-eyebrow"><span aria-hidden="true"></span> Your next good thing starts here</p>
+                    <h1 id="directory-heading">Event Directory</h1>
+                    <p class="home-hero__intro">Verified live music, technical meetups, workshops, and civic gatherings across Ghana.</p>
+                    <a class="button" href="<?php echo getBaseUrl(); ?>browse_events.php">Explore all events <span aria-hidden="true">↗</span></a>
                 </div>
-                <span id="results-count" class="font-mono text-xs uppercase text-on-surface-variant tabular-nums"><?php echo htmlspecialchars((string)count($events), ENT_QUOTES, 'UTF-8'); ?> EVENTS LISTED</span>
+                <div class="home-hero__art" aria-hidden="true">
+                    <div class="home-hero__sun"></div>
+                    <div class="home-hero__ticket">
+                        <span class="home-hero__ticket-label">MAKE A PLAN</span>
+                        <span class="home-hero__ticket-title">Good things<br>happen together.</span>
+                        <span class="home-hero__ticket-mark">e</span>
+                    </div>
+                    <span class="home-hero__orbit home-hero__orbit--one"></span>
+                    <span class="home-hero__orbit home-hero__orbit--two"></span>
+                </div>
             </section>
 
-            <section aria-label="Search and filter events" class="bg-surface-card border border-outline-variant rounded p-md md:p-lg">
-                <form id="filter-form" class="grid grid-cols-1 md:grid-cols-12 gap-md items-end" action="<?php echo getBaseUrl(); ?>browse_events.php" method="GET" role="search">
-                    <div class="md:col-span-4">
-                        <label class="block text-xs font-semibold mb-1" for="homeEventSearch">Search events</label>
-                        <input id="homeEventSearch" type="search" name="search" placeholder="Title, venue, or city" class="w-full px-md py-sm rounded bg-surface border border-outline-variant text-on-surface placeholder:text-outline focus:outline-none focus:border-on-surface">
+            <section class="home-search-section" aria-labelledby="search-heading">
+                <div class="home-search-heading">
+                    <div>
+                        <p class="section-eyebrow">Find your kind of fun</p>
+                        <h2 id="search-heading">What are you in the mood for?</h2>
                     </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold mb-1" for="homeEventDate">From date</label>
-                        <input id="homeEventDate" type="date" name="date_from" class="w-full px-md py-sm rounded bg-surface border border-outline-variant text-on-surface focus:outline-none focus:border-on-surface">
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold mb-1" for="homeEventCity">City</label>
-                        <input id="homeEventCity" type="search" name="city" placeholder="Any city" class="w-full px-md py-sm rounded bg-surface border border-outline-variant text-on-surface placeholder:text-outline focus:outline-none focus:border-on-surface">
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold mb-1" for="homeEventCategory">Category</label>
-                        <select id="homeEventCategory" name="category" class="w-full px-md py-sm rounded bg-surface border border-outline-variant text-on-surface focus:outline-none focus:border-on-surface">
-                            <option value="">Any category</option>
-                            <?php foreach (getEventCategories() as $homeCategory): ?>
-                                <option value="<?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold mb-1" for="date-select">Date range</label>
-                        <select id="date-select" class="w-full px-md py-sm rounded bg-surface border border-outline-variant text-on-surface focus:outline-none focus:border-on-surface">
-                            <option value="all">Any date</option>
-                            <option value="week">Next 7 days</option>
-                            <option value="month">This month</option>
-                            <option value="next30">Next 30 days</option>
-                        </select>
-                    </div>
-                    <div class="md:col-span-12 flex flex-wrap items-center gap-xs" role="group" aria-label="Filter by availability status">
-                        <span class="text-xs font-semibold text-on-surface-variant mr-1">Availability</span>
-                        <button type="button" data-status-filter="all" class="status-pill px-sm py-xs rounded-sm font-mono text-xs uppercase border border-on-surface bg-on-surface text-ink-inverse">All</button>
-                        <button type="button" data-status-filter="upcoming" class="status-pill px-sm py-xs rounded-sm font-mono text-xs uppercase border border-outline-variant bg-surface text-on-surface-variant">Available</button>
-                        <button type="button" data-status-filter="soldout" class="status-pill px-sm py-xs rounded-sm font-mono text-xs uppercase border border-outline-variant bg-surface text-on-surface-variant">Sold out</button>
-                        <button id="clear-filters-btn" type="button" class="ml-auto px-sm py-xs text-xs text-on-surface-variant underline">Clear filters</button>
-                    </div>
-                    <div class="md:col-span-12 flex justify-end">
-                        <button type="submit" class="inline-flex items-center gap-xs px-lg py-sm rounded bg-primary text-on-primary font-semibold hover:bg-primary-hover">Search events</button>
-                    </div>
-                </form>
+                    <p>Search by what you love, when you’re free, or where you want to go.</p>
+                </div>
+                <div class="home-search-panel">
+                    <form id="filter-form" class="home-filter-form" action="<?php echo getBaseUrl(); ?>browse_events.php" method="GET" role="search">
+                        <div class="home-filter-field home-filter-field--search">
+                            <label for="homeEventSearch">Search events</label>
+                            <input id="homeEventSearch" type="search" name="search" placeholder="Title, venue, or city">
+                        </div>
+                        <div class="home-filter-field">
+                            <label for="homeEventCity">City</label>
+                            <input id="homeEventCity" type="search" name="city" placeholder="Any city">
+                        </div>
+                        <div class="home-filter-field">
+                            <label for="homeEventDate">From date</label>
+                            <input id="homeEventDate" type="date" name="date_from">
+                        </div>
+                        <div class="home-filter-field">
+                            <label for="homeEventCategory">Category</label>
+                            <select id="homeEventCategory" name="category">
+                                <option value="">Any category</option>
+                                <?php foreach (getEventCategories() as $homeCategory): ?>
+                                    <option value="<?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <button type="submit" class="button home-search-button">Find events <span aria-hidden="true">→</span></button>
+                        <div class="home-filter-controls">
+                            <div class="home-availability" role="group" aria-label="Filter by availability status">
+                                <span class="home-availability__label">Availability</span>
+                                <button type="button" data-status-filter="all" aria-pressed="true" class="status-pill is-active">All</button>
+                                <button type="button" data-status-filter="upcoming" aria-pressed="false" class="status-pill">Available</button>
+                                <button type="button" data-status-filter="soldout" aria-pressed="false" class="status-pill">Sold out</button>
+                            </div>
+                            <div class="home-filter-field home-date-range">
+                                <label for="date-select">Date range</label>
+                                <select id="date-select">
+                                    <option value="all">Any date</option>
+                                    <option value="week">Next 7 days</option>
+                                    <option value="month">This month</option>
+                                    <option value="next30">Next 30 days</option>
+                                </select>
+                            </div>
+                            <div class="home-filter-actions">
+                                <button id="clear-filters-btn" type="button" class="home-clear-button">Clear filters</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
             </section>
 
-            <section id="browse-events" aria-label="Upcoming events">
+            <section id="popular-categories" class="home-category-strip" aria-labelledby="categories-heading">
+                <div class="home-section-heading">
+                    <div><p class="section-eyebrow">Choose your atmosphere</p><h2 id="categories-heading">Browse by category</h2></div>
+                    <a class="clear-filters-link" href="<?php echo getBaseUrl(); ?>browse_events.php">See all events</a>
+                </div>
+                <nav class="category-grid" aria-label="Event categories">
+                    <?php foreach (getEventCategories() as $homeCategory): ?>
+                        <a class="category-tile" href="<?php echo getBaseUrl(); ?>browse_events.php?category=<?php echo rawurlencode($homeCategory); ?>">
+                            <span class="category-tile__name"><svg class="category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6.1.9-4.4 4.3 1 6.1-5.3-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.5Z"/></svg><?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <span class="category-count"><?php echo (int)($homeCategoryCounts[$homeCategory] ?? 0); ?> featured</span>
+                        </a>
+                    <?php endforeach; ?>
+                </nav>
+            </section>
+
+            <section id="browse-events" class="home-events-section" aria-labelledby="events-heading">
                 <?php if ($homeLoadError): ?>
-                    <div class="bg-error-soft border border-error rounded p-lg text-error" role="alert">Events could not be loaded. Please try again later.</div>
+                    <div class="home-error-state" role="alert">Events could not be loaded. Please try again later.</div>
                 <?php endif; ?>
-                <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-xl items-stretch">
+                <div class="home-events-heading">
+                    <div>
+                        <p class="section-eyebrow">A little inspiration</p>
+                        <h2 id="events-heading">Upcoming events</h2>
+                    </div>
+                    <span id="results-count" aria-live="polite" class="home-results-count"><?php echo htmlspecialchars((string)count($events), ENT_QUOTES, 'UTF-8'); ?> EVENTS LISTED</span>
+                </div>
+                <div id="events-grid" class="home-events-grid">
                     <?php foreach ($events as $event):
                         $eventId = (int)$event['event_id'];
                         $eventTitle = (string)($event['event_name'] ?? '');
@@ -201,7 +203,7 @@ $events = array_merge($upcomingEvents, $trendingEvents);
                         $eventVenue = (string)($event['venue_name'] ?? '') . ' · ' . (string)($event['city'] ?? '');
                         $eventCardImage = getUniqueEventImageUrl($eventId, $event['cover_image_path'] ?? null, $usedHomeImages, $eventCategory);
                     ?>
-                        <article class="event-card flex flex-col h-full bg-surface-card border border-outline-variant rounded overflow-hidden hover:border-on-surface transition-colors"
+                        <article class="home-event-card"
                             data-event-id="<?php echo htmlspecialchars((string)$eventId, ENT_QUOTES, 'UTF-8'); ?>"
                             data-title="<?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?>"
                             data-category="<?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?>"
@@ -211,43 +213,56 @@ $events = array_merge($upcomingEvents, $trendingEvents);
                             data-price="<?php echo htmlspecialchars(number_format($eventPrice, 2, '.', ''), ENT_QUOTES, 'UTF-8'); ?>"
                             data-seats-left="<?php echo htmlspecialchars((string)$eventAvailableSeats, ENT_QUOTES, 'UTF-8'); ?>"
                             data-seats-total="<?php echo htmlspecialchars((string)$eventCapacity, ENT_QUOTES, 'UTF-8'); ?>">
-                            <div class="relative aspect-video bg-surface-subtle border-b border-outline-variant overflow-hidden">
-                                <img src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?>" class="w-full h-full object-cover" loading="lazy" decoding="async">
-                                <time datetime="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>" class="absolute top-md left-md inline-flex items-center px-sm py-xs rounded-sm bg-surface-card border border-outline-variant font-mono text-xs uppercase tabular-nums"><?php echo htmlspecialchars(date('M d', $eventTimestamp), ENT_QUOTES, 'UTF-8'); ?></time>
-                                <span role="status" class="absolute top-md right-md inline-flex items-center px-sm py-xs rounded-sm font-mono text-xs uppercase <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'bg-success-soft text-success' : 'bg-error-soft text-error', ENT_QUOTES, 'UTF-8'); ?>">
+                            <div class="home-event-card__media">
+                                <img src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
+                                <time datetime="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>" class="home-event-date"><?php echo htmlspecialchars(date('M d', $eventTimestamp), ENT_QUOTES, 'UTF-8'); ?></time>
+                                <span class="home-event-category home-event-category--overlay"><?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?></span>
+                                <span role="status" class="home-event-status <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'is-available' : 'is-sold-out', ENT_QUOTES, 'UTF-8'); ?>">
                                     <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'Available' : 'Sold Out', ENT_QUOTES, 'UTF-8'); ?>
                                 </span>
                             </div>
-                            <div class="flex-1 p-lg flex flex-col gap-sm">
-                                <div class="flex items-center justify-between gap-sm">
-                                    <span class="font-mono text-xs uppercase text-primary-text"><?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?></span>
-                                    <span class="font-mono text-sm font-semibold text-on-surface tabular-nums"><?php echo htmlspecialchars($eventPrice <= 0 ? 'Free' : formatCurrency($eventPrice), ENT_QUOTES, 'UTF-8'); ?></span>
+                            <div class="home-event-card__body">
+                                <div class="home-event-card__meta">
+                                    <span class="home-event-category"><?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <span class="home-event-price"><?php echo htmlspecialchars($eventPrice <= 0 ? 'Free' : formatCurrency($eventPrice), ENT_QUOTES, 'UTF-8'); ?></span>
                                 </div>
-                                <h2 class="text-lg font-semibold text-on-surface"><?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?></h2>
-                                <p class="text-sm text-on-surface-variant"><?php echo htmlspecialchars($eventVenue, ENT_QUOTES, 'UTF-8'); ?></p>
+                                <h3><?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?></h3>
+                                <p><?php echo htmlspecialchars($eventVenue, ENT_QUOTES, 'UTF-8'); ?></p>
+                                <p class="home-event-card__byline">Hosted by <?php echo htmlspecialchars((string)($event['organizer_name'] ?? 'Event organizer'), ENT_QUOTES, 'UTF-8'); ?></p>
                             </div>
-                            <footer class="px-lg py-md border-t border-outline-variant bg-surface flex items-center justify-between gap-md">
-                                <span class="font-mono text-sm text-on-surface-variant tabular-nums"><?php echo htmlspecialchars($eventAvailableSeats . ' / ' . $eventCapacity . ' seats left', ENT_QUOTES, 'UTF-8'); ?></span>
-                                <a href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . $eventId, ENT_QUOTES, 'UTF-8'); ?>" class="inline-flex items-center justify-center px-md py-xs rounded bg-primary text-on-primary text-sm font-semibold hover:bg-primary-hover">
+                            <footer class="home-event-card__footer">
+                                <span><?php echo htmlspecialchars($eventAvailableSeats . ' / ' . $eventCapacity . ' seats left', ENT_QUOTES, 'UTF-8'); ?></span>
+                                <a class="button button--small" href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . $eventId, ENT_QUOTES, 'UTF-8'); ?>">
                                     <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'Register' : 'View details', ENT_QUOTES, 'UTF-8'); ?>
                                 </a>
                             </footer>
                         </article>
                     <?php endforeach; ?>
                 </div>
-                <div id="empty-state" class="hidden bg-surface-card border border-outline-variant rounded p-2xl text-center flex-col items-center gap-md">
-                    <span class="material-symbols-outlined text-3xl text-on-surface-variant" aria-hidden="true">event_busy</span>
-                    <h2 class="text-lg font-semibold text-on-surface">No matching events</h2>
-                    <p class="text-sm text-on-surface-variant">No published events match the current search or filters.</p>
+                <div id="empty-state" class="home-empty-state hidden">
+                    <span aria-hidden="true">✳</span>
+                    <h2>No matching events</h2>
+                    <p>No published events match the current search or filters.</p>
                 </div>
                 <?php if (empty($events) && !$homeLoadError): ?>
-                    <p class="mt-lg text-center text-on-surface-variant">There are no upcoming published events right now.</p>
+                    <p class="home-no-events">There are no upcoming published events right now.</p>
                 <?php endif; ?>
+            </section>
+
+            <section id="how-it-works" class="home-steps" aria-labelledby="steps-heading">
+                <div class="home-section-heading">
+                    <div><p class="section-eyebrow">Your next plan, made simple</p><h2 id="steps-heading">Good things happen together</h2></div>
+                </div>
+                <div class="home-steps-grid">
+                    <article class="home-step-card"><span>01</span><h3>Find your event</h3><p>Search local experiences by date, category, or city.</p></article>
+                    <article class="home-step-card"><span>02</span><h3>Choose your tickets</h3><p>Review the event details and reserve your place.</p></article>
+                    <article class="home-step-card"><span>03</span><h3>Show up together</h3><p>Keep your booking details close and enjoy the day.</p></article>
+                </div>
             </section>
         </div>
     </main>
 
-    <script>
+    <script nonce="<?php echo htmlspecialchars(APP_CSP_NONCE, ENT_QUOTES, 'UTF-8'); ?>">
         (() => {
             const form = document.getElementById('filter-form');
             const search = document.getElementById('homeEventSearch');
@@ -256,7 +271,7 @@ $events = array_merge($upcomingEvents, $trendingEvents);
             const category = document.getElementById('homeEventCategory');
             const dateRange = document.getElementById('date-select');
             const pills = [...document.querySelectorAll('.status-pill')];
-            const cards = [...document.querySelectorAll('.event-card')];
+            const cards = [...document.querySelectorAll('.home-event-card')];
             const count = document.getElementById('results-count');
             const empty = document.getElementById('empty-state');
             let activeStatus = 'all';
@@ -294,12 +309,8 @@ $events = array_merge($upcomingEvents, $trendingEvents);
                 activeStatus = pill.dataset.statusFilter;
                 pills.forEach((item) => {
                     const selected = item === pill;
-                    item.classList.toggle('bg-on-surface', selected);
-                    item.classList.toggle('text-ink-inverse', selected);
-                    item.classList.toggle('border-on-surface', selected);
-                    item.classList.toggle('bg-surface', !selected);
-                    item.classList.toggle('text-on-surface-variant', !selected);
-                    item.classList.toggle('border-outline-variant', !selected);
+                    item.classList.toggle('is-active', selected);
+                    item.setAttribute('aria-pressed', String(selected));
                 });
                 applyFilters();
             }));

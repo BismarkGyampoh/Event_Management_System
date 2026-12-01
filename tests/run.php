@@ -37,6 +37,19 @@ $run('Promo code format', function (): void {
     assertSameValue(0, $invalid, 'invalid promo code');
 });
 
+$run('Homepage inline scripts carry CSP nonces', function (): void {
+    $homePage = file_get_contents(__DIR__ . '/../index.php');
+    $scriptCount = is_string($homePage) ? preg_match_all('/<script\b([^>]*)>/i', $homePage, $matches) : false;
+    if ($scriptCount === false || $scriptCount === 0) {
+        throw new RuntimeException('Unable to inspect homepage scripts');
+    }
+    foreach ($matches[1] as $attributes) {
+        if (stripos($attributes, 'src=') === false && stripos($attributes, 'nonce=') === false) {
+            throw new RuntimeException('Homepage inline script is missing its CSP nonce');
+        }
+    }
+});
+
 $run('Published past event edit can preserve start date', function (): void {
     require_once __DIR__ . '/../includes/functions.php';
     assertSameValue(

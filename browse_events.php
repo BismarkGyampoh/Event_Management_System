@@ -181,20 +181,15 @@ $totalPages = ceil($totalEvents / $perPage);
                                         <span><?php echo htmlspecialchars(date('M', strtotime($event['event_date']))); ?></span>
                                         <strong><?php echo htmlspecialchars(date('d', strtotime($event['event_date']))); ?></strong>
                                     </time>
+                                    <span class="event-category-overlay"><?php echo htmlspecialchars($event['event_category'] ?? 'Other', ENT_QUOTES, 'UTF-8'); ?></span>
                                 </div>
                                 <div class="card-header event-card-location">
-                                    <span class="badge bg-light text-dark">
-                                        <i class="fas fa-map-marker-alt me-1"></i><?php echo htmlspecialchars($event['city']); ?>
-                                    </span>
+                                    <span class="event-card-location__eyebrow"><?php echo htmlspecialchars($event['venue_name']); ?> · <?php echo htmlspecialchars($event['city']); ?></span>
                                 </div>
                                 <div class="card-body">
                                     <h2 class="card-title fw-bold"><?php echo htmlspecialchars($event['event_name']); ?></h2>
-                                    <span class="event-category-label"><?php echo htmlspecialchars($event['event_category'] ?? 'Other'); ?></span>
-                                    <p class="text-muted small mb-2">
+                                    <p class="event-card-organizer text-muted small mb-2">
                                         <i class="fas fa-user me-1"></i><?php echo htmlspecialchars($event['organizer_name']); ?>
-                                    </p>
-                                    <p class="text-muted small mb-2">
-                                        <i class="fas fa-map-pin me-1"></i><?php echo htmlspecialchars($event['venue_name']); ?>
                                     </p>
                                     <p class="text-primary fw-bold mb-2">
                                         <i class="fas fa-calendar me-1"></i><?php echo formatDate($event['event_date']); ?>
@@ -203,13 +198,13 @@ $totalPages = ceil($totalEvents / $perPage);
                                 </div>
                                 <div class="card-footer bg-white border-top-0">
                                     <div class="d-flex justify-content-between align-items-center">
-                                        <span class="fw-bold text-primary"><?php echo (float)$event['ticket_price'] <= 0 ? 'Free' : 'From ' . htmlspecialchars(formatCurrency($event['ticket_price'])); ?></span>
+                                        <span class="fw-bold event-card-price"><?php echo (float)$event['ticket_price'] <= 0 ? 'Free' : 'From ' . htmlspecialchars(formatCurrency($event['ticket_price'])); ?></span>
                                         <span class="badge <?php echo $event['available_tickets'] > 0 ? 'bg-success' : 'bg-danger'; ?>">
                                             <?php echo $event['available_tickets'] > 0 ? $event['available_tickets'] . ' available' : 'Sold Out'; ?>
                                         </span>
                                     </div>
                                     <?php if ($event['available_tickets'] > 0): ?>
-                                        <span class="btn btn-primary w-100 mt-2">View event <span aria-hidden="true">↗</span></span>
+                                        <span class="btn btn-primary w-100 mt-2">View event <span aria-hidden="true">→</span></span>
                                     <?php else: ?>
                                         <span class="btn btn-secondary w-100 mt-2">Sold Out</span>
                                     <?php endif; ?>

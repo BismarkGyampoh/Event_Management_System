@@ -204,12 +204,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 </form>
                                 <?php if ($marketplaceEnabled && $marketplaceTypes): ?>
                                 <hr class="my-4"><h6 class="fw-bold">Pay online (test mode)</h6>
-                                <form method="post" action="checkout.php" class="row g-3 align-items-end">
+                                <form method="post" action="checkout.php" class="row g-3 align-items-end online-checkout-form" data-ticket-checkout>
                                     <?php echo csrfTokenField(); ?><input type="hidden" name="event_id" value="<?php echo (int)$eventId; ?>">
-                                    <div class="col-md-7"><label for="ticket_type_id" class="form-label">Ticket type</label><select class="form-select" required name="ticket_type_id" id="ticket_type_id"><?php foreach ($marketplaceTypes as $ticketType): ?><option value="<?php echo (int)$ticketType['ticket_type_id']; ?>"><?php echo htmlspecialchars($ticketType['type_name']); ?> — <?php echo formatCurrency(((int)$ticketType['price_minor']) / 100); ?></option><?php endforeach; ?></select></div>
-                                    <div class="col-md-3"><label for="quantity" class="form-label">Quantity</label><input class="form-control" type="number" id="quantity" name="quantity" min="1" max="10" value="1" required></div>
+                                    <div class="col-md-7"><label for="ticket_type_id" class="form-label">Ticket type</label><select class="form-select" required name="ticket_type_id" id="ticket_type_id"><?php foreach ($marketplaceTypes as $ticketType): ?><option value="<?php echo (int)$ticketType['ticket_type_id']; ?>" data-price-minor="<?php echo (int)$ticketType['price_minor']; ?>"><?php echo htmlspecialchars($ticketType['type_name']); ?> — <?php echo formatCurrency(((int)$ticketType['price_minor']) / 100); ?></option><?php endforeach; ?></select></div>
+                                    <div class="col-md-3"><label for="quantity" class="form-label">Quantity</label><div class="checkout-quantity"><input class="form-control" type="number" id="quantity" name="quantity" min="1" max="10" value="1" required inputmode="numeric"></div></div>
                                     <div class="col-md-7"><label for="promo-code" class="form-label">Promo code</label><input class="form-control" type="text" id="promo-code" name="promo_code" maxlength="40" placeholder="Optional"></div>
-                                    <div class="col-md-2"><button class="btn btn-primary w-100">Pay securely</button></div>
+                                    <div class="col-12 checkout-order-summary" aria-live="polite"><span>Ticket subtotal</span><strong data-checkout-subtotal>GH₵ <?php echo number_format(((int)($marketplaceTypes[0]['price_minor'] ?? 0)) / 100, 2); ?></strong></div>
+                                    <p class="col-12 checkout-fee-note small text-muted">Payment fees and any promo-code discount are confirmed securely at checkout.</p>
+                                    <div class="col-12 checkout-submit"><button class="btn btn-primary w-100">Pay securely</button></div>
                                     <div class="col-12"><small class="text-muted">Checkout is in test mode. The server verifies payment before tickets are issued.</small></div>
                                 </form><?php endif; ?>
                             </div>

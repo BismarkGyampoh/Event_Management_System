@@ -169,7 +169,7 @@ $totalPages = ceil($totalBookings / $perPage);
                                 <a href="browse_events.php" class="btn btn-primary">Browse Events</a>
                             </div>
                         <?php else: ?>
-                            <div class="table-responsive">
+                            <div class="table-responsive ticket-wallet-list">
                                 <table class="table table-hover mb-0">
                                     <thead>
                                         <tr>

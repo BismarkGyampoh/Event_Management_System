@@ -1,0 +1,436 @@
+html {
+  scroll-padding-top: 92px;
+  overflow-x: clip;
+}
+
+body {
+  overflow-x: clip;
+  background: var(--color-canvas);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.display-heading {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+h1 { font-weight: 800; }
+h2 { font-weight: 800; }
+
+a {
+  color: var(--color-brand);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--color-highlight-strong);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-highlight) !important;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring) !important;
+}
+
+time,
+code,
+.ticket-option-price,
+.home-event-price,
+.home-results-count,
+.stat-card strong,
+.summary-card strong,
+.dashboard-stat-grid h4,
+.dashboard-stat-grid h3,
+.activity-list__meta > strong,
+[data-numeric],
+[class*="revenue"],
+[class*="price"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.button,
+.btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-control);
+  background: var(--color-brand);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast), transform var(--motion-fast);
+}
+
+.button:hover,
+.btn:hover,
+.button:focus-visible,
+.btn:focus-visible {
+  border-color: var(--color-highlight);
+  background: var(--color-highlight);
+  color: var(--color-forest-950);
+}
+
+.text-primary,
+.ticket-option-price,
+.home-event-price,
+.event-card .text-primary {
+  color: var(--color-amber-text) !important;
+}
+
+.button--small,
+.btn-sm {
+  min-height: 40px;
+  padding-inline: 14px;
+}
+
+.button--outline,
+.btn-outline-primary,
+.btn-outline-secondary,
+.btn-outline-dark {
+  border-color: rgba(15, 61, 46, .22);
+  background: var(--color-surface);
+  color: var(--color-brand);
+}
+
+.button--outline:hover,
+.btn-outline-primary:hover,
+.btn-outline-secondary:hover,
+.btn-outline-dark:hover {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.btn-success {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.btn-warning {
+  border-color: var(--color-amber);
+  background: var(--color-amber);
+  color: #fff;
+}
+
+.button:disabled,
+.btn:disabled,
+button:disabled {
+  border-color: var(--color-neutral-soft);
+  background: var(--color-neutral-soft);
+  color: var(--color-neutral);
+}
+
+.card,
+.stat-card,
+.summary-card,
+.home-search-panel,
+.ticket-selection-card,
+.booking-summary-card,
+.booking-main-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.card-header,
+.card-footer {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.card-body {
+  min-width: 0;
+}
+
+.form-label,
+label {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.form-control,
+.form-select,
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea {
+  min-height: 46px;
+  border: 1px solid rgba(71, 85, 105, .24);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+}
+
+.form-control::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.form-control:focus,
+.form-select:focus,
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--color-highlight);
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-brand);
+}
+
+.form-text,
+.text-muted,
+.text-secondary {
+  color: var(--color-text-secondary) !important;
+}
+
+.table-responsive {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  scrollbar-color: #94A3B8 transparent;
+}
+
+table {
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #F1F5F3;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  letter-spacing: .08em;
+}
+
+table td,
+table th {
+  border-color: var(--color-border);
+}
+
+table tbody tr:nth-child(even) {
+  background: rgba(241, 245, 243, .48);
+}
+
+table tbody tr:hover {
+  background: #ECFDF5;
+}
+
+.badge,
+.status-pill,
+.home-event-status,
+.home-event-category,
+.event-date-chip {
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+
+.badge {
+  padding: 5px 10px;
+}
+
+.badge.bg-success,
+.home-event-status.is-available {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.badge.bg-warning {
+  background: var(--color-pending-soft);
+  color: var(--color-pending);
+}
+
+.badge.bg-danger,
+.home-event-status.is-sold-out {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.badge.bg-info {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.badge.bg-primary {
+  background: var(--color-highlight-soft);
+  color: var(--color-brand);
+}
+
+.badge.bg-secondary {
+  background: var(--color-neutral-soft);
+  color: var(--color-neutral);
+}
+
+.alert {
+  border-radius: var(--radius-control);
+  box-shadow: none;
+}
+
+.alert-success {
+  border-color: #86EFAC;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.alert-warning {
+  border-color: #FCD34D;
+  background: var(--color-pending-soft);
+  color: var(--color-pending);
+}
+
+.alert-danger {
+  border-color: #FCA5A5;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.alert-info {
+  border-color: #7DD3FC;
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.empty-state {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.pagination .page-link {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination .page-item.active .page-link {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.ticket-card {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-floating);
+}
+
+.ticket-card::after {
+  display: block;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, var(--color-brand) 0 12px, var(--color-highlight) 12px 24px);
+  content: "";
+}
+
+.ticket-inner {
+  border-radius: 0;
+  background: var(--color-surface);
+}
+
+.ticket-header {
+  text-align: left;
+}
+
+.ticket-number-box,
+.ticket-number {
+  border: 1px dashed rgba(15, 61, 46, .28);
+  background: var(--color-surface-soft);
+  color: var(--color-brand);
+}
+
+.ticket-cover {
+  aspect-ratio: 16 / 7;
+}
+
+.fas,
+.far,
+.fa {
+  display: inline-block !important;
+}
+
+.ui-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -.16em;
+}
+
+.wordmark__symbol svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+@media (max-width: 767px) {
+  .table-responsive table {
+    display: table;
+    min-width: 680px;
+  }
+
+  .table-responsive thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .table-responsive tbody {
+    display: table-row-group;
+  }
+
+  .table-responsive tr {
+    display: table-row;
+  }
+
+  .table-responsive td {
+    display: table-cell;
+    text-align: left;
+  }
+
+  .table-responsive td::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
