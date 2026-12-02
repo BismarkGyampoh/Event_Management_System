@@ -98,7 +98,7 @@ code,
 .btn-outline-primary,
 .btn-outline-secondary,
 .btn-outline-dark {
-  border-color: rgba(15, 61, 46, .22);
+  border-color: rgba(17, 24, 39, .2);
   background: var(--color-surface);
   color: var(--color-brand);
 }
@@ -360,7 +360,7 @@ table tbody tr:hover {
 
 .ticket-number-box,
 .ticket-number {
-  border: 1px dashed rgba(15, 61, 46, .28);
+  border: 1px dashed rgba(17, 24, 39, .24);
   background: var(--color-surface-soft);
   color: var(--color-brand);
 }

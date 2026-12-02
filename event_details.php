@@ -160,6 +160,12 @@ try {
 $pageTitle = $event['event_name'] . ' | EventMS';
 header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
 $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $event['event_category'] ?? null);
+$eventCapacity = max(0, (int)($event['max_capacity'] ?? 0));
+$eventRemaining = max(0, min($eventCapacity, (int)($event['available_tickets'] ?? 0)));
+$eventRemainingPercent = $eventCapacity > 0 ? (int)round(($eventRemaining / $eventCapacity) * 100) : 0;
+$eventStartingPrice = $ticketTypes
+    ? ((int)$ticketTypes[0]['price_minor'] === 0 ? 'Free' : 'From GHS ' . number_format(((int)$ticketTypes[0]['price_minor']) / 100, 2))
+    : ((float)$event['ticket_price'] <= 0 ? 'Free' : 'From ' . formatCurrency($event['ticket_price']));
 ?>
 <!doctype html>
 <html lang="en">
@@ -176,19 +182,35 @@ $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ??
     <div class="container py-4 py-lg-5">
         <a class="event-back-link" href="browse_events.php"><i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Back to explore</a>
         <?php if ($message): ?><div class="alert alert-<?php echo $messageType; ?> mt-3"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
-        <div class="event-detail-hero mt-3" data-loading-region="cards">
-            <img src="<?php echo htmlspecialchars($eventImage); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'this event'); ?>" width="1200" height="800" fetchpriority="high">
-            <div class="event-detail-image-overlay"></div>
-            <span class="event-detail-category"><?php echo htmlspecialchars($event['event_category'] ?? 'Event'); ?></span>
-            <div class="event-detail-hero-copy"><p class="event-detail-kicker">An experience to look forward to</p><h1><?php echo htmlspecialchars($event['event_name']); ?></h1><div class="event-detail-meta"><span><i class="far fa-calendar me-2" aria-hidden="true"></i><?php echo htmlspecialchars(date('D, M j', strtotime($event['event_date']))); ?></span><span><i class="fas fa-location-dot me-2" aria-hidden="true"></i><?php echo htmlspecialchars($event['city']); ?></span><span><i class="far fa-user me-2" aria-hidden="true"></i><?php echo htmlspecialchars($event['organizer_name']); ?></span></div></div>
-        </div>
-        <div class="row g-4 g-xl-5 mt-1">
+        <div class="row event-detail-layout g-4 g-xl-5 mt-1">
             <div class="col-lg-8">
+                <div class="event-detail-poster" data-loading-region="cards">
+                    <?php if ($eventImage !== ''): ?>
+                        <img src="<?php echo htmlspecialchars($eventImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'this event', ENT_QUOTES, 'UTF-8'); ?>" width="1200" height="675" fetchpriority="high">
+                    <?php else: ?>
+                        <div class="event-detail-poster__fallback" role="img" aria-label="Colorful <?php echo htmlspecialchars($event['event_category'] ?? 'event', ENT_QUOTES, 'UTF-8'); ?> artwork">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </div>
+                    <?php endif; ?>
+                    <span class="event-detail-category"><?php echo htmlspecialchars($event['event_category'] ?? 'Event', ENT_QUOTES, 'UTF-8'); ?></span>
+                </div>
+                <header class="event-detail-heading">
+                    <p class="event-detail-kicker"><?php echo htmlspecialchars($event['event_category'] ?? 'Event', ENT_QUOTES, 'UTF-8'); ?> · <?php echo htmlspecialchars(date('D, M j', strtotime($event['event_date']))); ?></p>
+                    <h1><?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?></h1>
+                    <p class="event-detail-date">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Zm3 8h.01M12 13h.01M16 13h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <time datetime="<?php echo htmlspecialchars(date('c', strtotime($event['event_date'])), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(date('l, F j · g:i A', strtotime($event['event_date']))); ?></time>
+                    </p>
+                </header>
+                <div class="event-host-card">
+                    <span class="event-host-card__avatar" aria-hidden="true"><?php echo htmlspecialchars(strtoupper(substr(trim((string)$event['organizer_name']), 0, 1)), ENT_QUOTES, 'UTF-8'); ?></span>
+                    <div><span>Hosted by</span><strong><?php echo htmlspecialchars($event['organizer_name'], ENT_QUOTES, 'UTF-8'); ?></strong><small><?php echo htmlspecialchars($event['company_name'] ?: 'Event organizer', ENT_QUOTES, 'UTF-8'); ?></small></div>
+                </div>
                 <section class="event-detail-section"><p class="section-eyebrow">The details</p><h2>About this event</h2><div class="event-description"><?php echo nl2br(htmlspecialchars($event['event_description'] ?: 'More information about this event will be shared by the organizer.')); ?></div></section>
                 <section class="event-facts-grid" aria-label="Event information">
                     <div class="event-fact"><span class="event-fact-icon"><i class="far fa-calendar" aria-hidden="true"></i></span><div><small>Date and time</small><strong><?php echo htmlspecialchars(date('D, M j, Y', strtotime($event['event_date']))); ?></strong><span><?php echo htmlspecialchars(date('g:i A', strtotime($event['event_date']))); ?><?php if (!empty($event['end_date'])): ?> - <?php echo htmlspecialchars(date('g:i A', strtotime($event['end_date']))); ?><?php endif; ?></span></div></div>
                     <div class="event-fact"><span class="event-fact-icon"><i class="fas fa-location-dot" aria-hidden="true"></i></span><div><small>Location</small><strong><?php echo htmlspecialchars($event['venue_name']); ?></strong><span><?php echo htmlspecialchars(trim($event['address'] . ', ' . $event['city'], ', ')); ?></span></div></div>
-                    <div class="event-fact"><span class="event-fact-icon"><i class="fas fa-ticket" aria-hidden="true"></i></span><div><small>Availability</small><strong><?php echo (int)$event['available_tickets']; ?> spots left</strong><span>Limited by venue capacity</span></div></div>
+                    <div class="event-fact"><span class="event-fact-icon"><i class="fas fa-ticket" aria-hidden="true"></i></span><div><small>Availability</small><strong><?php echo $eventRemaining; ?> spots left</strong><span>Limited by venue capacity</span></div></div>
                     <div class="event-fact"><span class="event-fact-icon"><i class="fas fa-user-group" aria-hidden="true"></i></span><div><small>Hosted by</small><strong><?php echo htmlspecialchars($event['organizer_name']); ?></strong><span><?php echo htmlspecialchars($event['company_name'] ?: 'Event organizer'); ?></span></div></div>
                 </section>
                 <?php if (!empty($event['amenities'])): ?><section class="event-detail-section mt-5"><p class="section-eyebrow">At the venue</p><h2>Good to know</h2><p><?php echo nl2br(htmlspecialchars($event['amenities'])); ?></p></section><?php endif; ?>
@@ -196,18 +218,31 @@ $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ??
             <aside class="col-lg-4" aria-label="Tickets and booking">
                 <div class="ticket-selection-card">
                     <p class="section-eyebrow">Your place awaits</p><h2>Tickets</h2>
+                    <p class="ticket-selection-card__price"><?php echo htmlspecialchars($eventStartingPrice, ENT_QUOTES, 'UTF-8'); ?></p>
                     <?php if ($ticketTypes): ?>
                         <div class="ticket-options"><?php foreach ($ticketTypes as $ticketType): ?><div class="ticket-option"><div><strong><?php echo htmlspecialchars($ticketType['type_name']); ?></strong><?php if (!empty($ticketType['description'])): ?><small><?php echo htmlspecialchars($ticketType['description']); ?></small><?php endif; ?><small><?php echo (int)$ticketType['available']; ?> available</small></div><strong class="ticket-option-price"><?php echo (int)$ticketType['price_minor'] === 0 ? 'Free' : 'GHS ' . number_format(((int)$ticketType['price_minor']) / 100, 2); ?></strong></div><?php endforeach; ?></div>
                     <?php else: ?>
-                        <div class="ticket-option"><div><strong>General admission</strong><small><?php echo (int)$event['available_tickets']; ?> available</small></div><strong class="ticket-option-price"><?php echo ((float)$event['ticket_price']) <= 0 ? 'Free' : htmlspecialchars(formatCurrency($event['ticket_price'])); ?></strong></div>
+                        <div class="ticket-option"><div><strong>General admission</strong><small><?php echo $eventRemaining; ?> available</small></div><strong class="ticket-option-price"><?php echo ((float)$event['ticket_price']) <= 0 ? 'Free' : htmlspecialchars(formatCurrency($event['ticket_price'])); ?></strong></div>
                     <?php endif; ?>
-                    <?php if ((int)$event['available_tickets'] > 0): ?>
-                        <?php if (isLoggedIn() && hasRole('attendee')): ?><a class="btn btn-primary btn-lg w-100 mt-4" href="attendee/book_ticket.php?event_id=<?php echo (int)$event['event_id']; ?>">Choose tickets <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i></a>
-                        <?php else: ?><a class="btn btn-primary btn-lg w-100 mt-4" href="login.php">Sign in to book <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i></a><p class="small text-muted text-center mt-2 mb-0">Sign in as an attendee to reserve your tickets.</p><?php endif; ?>
+                    <div class="ticket-capacity">
+                        <div><span>Spots remaining</span><strong><?php echo $eventRemaining; ?> / <?php echo $eventCapacity; ?></strong></div>
+                        <span class="ticket-capacity__track" role="meter" aria-label="Remaining capacity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo $eventRemainingPercent; ?>"><span style="width: <?php echo $eventRemainingPercent; ?>%"></span></span>
+                    </div>
+                    <?php if ($eventRemaining > 0): ?>
+                        <?php if (isLoggedIn() && hasRole('attendee')): ?><a class="btn btn-primary btn-lg w-100 mt-4" href="attendee/book_ticket.php?event_id=<?php echo (int)$event['event_id']; ?>"><?php echo (float)$event['ticket_price'] <= 0 ? 'Reserve your spot' : 'Get tickets'; ?> <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i></a>
+                        <?php else: ?><a class="btn btn-primary btn-lg w-100 mt-4" href="login.php">Sign in to reserve <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i></a><p class="small text-muted text-center mt-2 mb-0">Sign in as an attendee to reserve your tickets.</p><?php endif; ?>
                     <?php else: ?><button class="btn btn-secondary w-100 mt-4" disabled>Sold out</button><?php endif; ?>
                     <div class="secure-booking-note"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>Clear booking details before you confirm. Payment methods appear at checkout when enabled.</span></div>
                 </div>
             </aside>
+        </div>
+        <div class="mobile-booking-bar">
+            <div><strong><?php echo htmlspecialchars($eventStartingPrice, ENT_QUOTES, 'UTF-8'); ?></strong><span><?php echo $eventRemaining; ?> spots left</span></div>
+            <?php if ($eventRemaining > 0): ?>
+                <a class="btn btn-primary" href="<?php echo isLoggedIn() && hasRole('attendee') ? 'attendee/book_ticket.php?event_id=' . (int)$event['event_id'] : 'login.php'; ?>"><?php echo isLoggedIn() && hasRole('attendee') ? ((float)$event['ticket_price'] <= 0 ? 'Reserve spot' : 'Get tickets') : 'Sign in to reserve'; ?></a>
+            <?php else: ?>
+                <button class="btn btn-secondary" type="button" disabled>Sold out</button>
+            <?php endif; ?>
         </div>
         <section class="event-detail-section mt-5" aria-labelledby="event-feedback-heading">
             <p class="section-eyebrow">Community feedback</p>
@@ -218,7 +253,7 @@ $eventImage = getEventImageUrl($event['event_id'], $event['cover_image_path'] ??
             </p>
             <?php if (isLoggedIn() && hasRole('attendee')): ?>
                 <div class="d-flex flex-wrap gap-2 mb-4">
-                    <form method="post">
+                    <form method="post" id="event-save">
                         <?php echo csrfTokenField(); ?>
                         <input type="hidden" name="action" value="favorite">
                         <button class="btn btn-outline-primary" type="submit">

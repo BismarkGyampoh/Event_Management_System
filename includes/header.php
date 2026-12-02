@@ -16,7 +16,7 @@ $currentPage = basename($_SERVER['PHP_SELF'] ?? '', '.php');
     <?php if ($isLoggedIn): ?><button class="workspace-toggle" type="button" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Open workspace navigation" hidden>Menu</button><?php endif; ?>
     <button class="menu-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation"><span></span><span></span></button>
     <nav class="primary-nav" id="primary-navigation" aria-label="Main navigation">
-      <a <?php echo in_array($currentPage, ['browse_events', 'event_details'], true) ? 'aria-current="page"' : ''; ?> href="<?php echo getBaseUrl(); ?>browse_events.php">Browse events</a>
+      <a <?php echo in_array($currentPage, ['browse_events', 'event_details'], true) ? 'aria-current="page"' : ''; ?> href="<?php echo getBaseUrl(); ?>browse_events.php">Discover</a>
       <a href="<?php echo getBaseUrl(); ?>browse_events.php#event-category">Categories</a>
       <div class="nav-account">
       <?php if ($isLoggedIn):

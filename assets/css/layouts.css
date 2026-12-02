@@ -762,12 +762,12 @@
 .booking-choice:focus-within,
 .booking-choice:hover {
   border-color: var(--color-highlight);
-  background: #ECFDF5;
+  background: var(--color-highlight-soft);
 }
 
 .ticket-wallet-list tbody tr {
   background: linear-gradient(90deg, #F8FAFC, #FFFFFF 32%, #FFFFFF);
-  border-bottom: 1px dashed rgba(15,61,46,.2);
+  border-bottom: 1px dashed rgba(17,24,39,.2);
 }
 
 .ticket-wallet-list tbody td:first-child {

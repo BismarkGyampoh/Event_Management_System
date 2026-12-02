@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', function () {
   replaceLegacyIcons();
   initializeEventImageFallbacks();
   initializeCoverPreviews();
+  initializeHostEventPreview();
   initializeTicketCheckout();
   initializeEventDateFields();
   initializeLoadingRegions();
@@ -363,6 +364,7 @@ function initializeCoverPreviews() {
         image.src = objectUrl;
         image.alt = 'Preview of ' + file.name;
         preview.hidden = false;
+        input.dispatchEvent(new CustomEvent('event-cover-preview-ready', { detail: { src: objectUrl } }));
       };
       validationImage.onerror = function () {
         URL.revokeObjectURL(objectUrl);
@@ -372,6 +374,71 @@ function initializeCoverPreviews() {
       validationImage.src = objectUrl;
     });
   });
+}
+
+function initializeHostEventPreview() {
+  var preview = document.querySelector('[data-host-event-preview]');
+  if (!preview) return;
+
+  var titleInput = document.getElementById('event-name');
+  var dateInput = document.getElementById('event-start');
+  var cityInput = document.getElementById('venue-city');
+  var priceInput = document.getElementById('ticket-price');
+  var categoryInput = document.getElementById('eventCategory');
+  var coverInput = document.getElementById('eventCover');
+  var titlePreview = document.getElementById('host-preview-title');
+  var datePreview = document.getElementById('host-preview-date');
+  var cityPreview = document.getElementById('host-preview-city');
+  var pricePreview = document.getElementById('host-preview-price');
+  var categoryPreview = preview.querySelector('.host-event-preview__category');
+  var imagePreview = document.getElementById('host-preview-image');
+
+  function updateTextPreview() {
+    if (titleInput && titlePreview) titlePreview.textContent = titleInput.value.trim() || 'Your event name';
+    if (cityInput && cityPreview) cityPreview.textContent = cityInput.value.trim() || 'City or town';
+    if (dateInput && datePreview) {
+      if (!dateInput.value) {
+        datePreview.textContent = 'Date and time';
+      } else {
+        var date = new Date(dateInput.value);
+        datePreview.textContent = Number.isNaN(date.getTime())
+          ? 'Date and time'
+          : new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
+      }
+    }
+    if (priceInput && pricePreview) {
+      if (priceInput.value === '') {
+        pricePreview.textContent = 'Set your ticket price';
+      } else {
+        var price = Number(priceInput.value);
+        pricePreview.textContent = Number.isFinite(price)
+          ? (price <= 0 ? 'Free' : 'GHS ' + price.toFixed(2))
+          : 'Set your ticket price';
+      }
+    }
+    if (categoryInput && categoryPreview) categoryPreview.textContent = categoryInput.value || 'Your category';
+  }
+
+  [titleInput, dateInput, cityInput, priceInput, categoryInput].forEach(function (input) {
+    if (!input) return;
+    input.addEventListener('input', updateTextPreview);
+    input.addEventListener('change', updateTextPreview);
+  });
+  if (coverInput && imagePreview) {
+    coverInput.addEventListener('change', function () {
+      if (!coverInput.files || !coverInput.files.length) {
+        imagePreview.removeAttribute('src');
+        imagePreview.hidden = true;
+      } else {
+        imagePreview.hidden = true;
+      }
+    });
+    coverInput.addEventListener('event-cover-preview-ready', function (event) {
+      imagePreview.src = event.detail.src;
+      imagePreview.hidden = false;
+    });
+  }
+  updateTextPreview();
 }
 
 function replaceLegacyIcons() {

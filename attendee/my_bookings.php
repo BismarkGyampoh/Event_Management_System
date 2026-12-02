@@ -156,113 +156,82 @@ $totalPages = ceil($totalBookings / $perPage);
                 
                 <?php displayFlashMessages(); ?>
                 
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-white">
-                        <h5 class="mb-0">All Bookings (<?php echo number_format($totalBookings); ?>)</h5>
+                <section class="ticket-wallet" aria-labelledby="ticket-wallet-heading">
+                    <div class="ticket-wallet__heading">
+                        <div><p class="section-eyebrow">Your event wallet</p><h2 id="ticket-wallet-heading">Your bookings</h2></div>
+                        <span><?php echo number_format($totalBookings); ?> ticket<?php echo (int)$totalBookings === 1 ? '' : 's'; ?></span>
                     </div>
-                    <div class="card-body">
-                        <?php if (empty($bookings)): ?>
-                            <div class="empty-state">
-                                <span class="empty-state-mark"><i class="fas fa-ticket-alt"></i></span>
-                                <h3>No bookings yet</h3>
-                                <p class="text-muted">Browse events and book your first ticket.</p>
-                                <a href="browse_events.php" class="btn btn-primary">Browse Events</a>
-                            </div>
-                        <?php else: ?>
-                            <div class="table-responsive ticket-wallet-list">
-                                <table class="table table-hover mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th>Ticket #</th>
-                                            <th>Event</th>
-                                            <th>Date & Time</th>
-                                            <th>Venue</th>
-                                            <th>Status</th>
-                                            <th>Payment</th>
-                                            <th>Booked On</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php $usedBookingImages = []; ?>
-                                        <?php foreach ($bookings as $booking): ?>
-                                            <tr>
-                                                <td>
-                                                    <code><?php echo htmlspecialchars($booking['ticket_number']); ?></code>
-                                                </td>
-                                                <td>
-                                                    <div class="managed-event-cell">
-                                                        <img class="event-thumb" src="<?php echo htmlspecialchars(getUniqueEventImageUrl($booking['event_id'], $booking['cover_image_path'] ?? null, $usedBookingImages, $booking['event_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="88" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-                                                        <strong><?php echo htmlspecialchars($booking['event_name']); ?></strong>
-                                                    </div>
-                                                    <?php if ($booking['event_status'] === 'cancelled'): ?>
-                                                        <br><span class="badge bg-danger">Event cancelled</span>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td><?php echo formatDate($booking['event_date']); ?></td>
-                                                <td>
-                                                    <?php echo htmlspecialchars($booking['venue_name']); ?>
-                                                    <br><small class="text-muted"><?php echo htmlspecialchars($booking['city']); ?></small>
-                                                </td>
-                                                <td>
-                                                    <span class="badge bg-<?php echo getStatusBadgeClass($booking['ticket_status']); ?>">
-                                                        <?php echo ucwords(str_replace('_', ' ', $booking['ticket_status'])); ?>
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <span class="badge bg-<?php echo getStatusBadgeClass($booking['payment_status'] ?? 'pending'); ?>">
-                                                        <?php echo ucwords(str_replace('_', ' ', $booking['payment_status'] ?? 'pending')); ?>
-                                                    </span>
-                                                    <br><small class="<?php echo $booking['payment_status'] === 'completed' ? 'text-success' : 'text-muted'; ?>">
-                                                        <?php echo formatCurrency($booking['payment_amount'] ?? $booking['ticket_price']); ?>
-                                                    </small>
-                                                </td>
-                                                <td><?php echo formatDate($booking['booking_date']); ?></td>
-                                                <td>
-                                                    <a href="ticket.php?ticket_id=<?php echo $booking['ticket_id']; ?>" class="btn btn-sm btn-outline-primary mb-1">
-                                                        <i class="fas fa-qrcode"></i> View Ticket
-                                                    </a>
-                                                    <?php if (empty($booking['marketplace_booking_id']) && $booking['payment_method'] !== 'online' && $booking['event_status'] !== 'cancelled' && $booking['ticket_status'] !== 'cancelled' && strtotime($booking['event_date']) > time()): ?>
-                                                        <form method="POST" class="d-inline" data-confirm="Cancel this booking? If you already paid in cash, contact the organizer about the refund.">
-                                                            <?php echo csrfTokenField(); ?>
-                                                            <input type="hidden" name="action" value="cancel">
-                                                            <input type="hidden" name="ticket_id" value="<?php echo $booking['ticket_id']; ?>">
-                                                            <button type="submit" class="btn btn-sm btn-outline-danger mb-1">
-                                                                <i class="fas fa-times"></i> Cancel
-                                                            </button>
-                                                        </form>
-                                                    <?php endif; ?>
-                                                    <?php if (!empty($booking['marketplace_booking_id']) && $booking['marketplace_booking_status'] === 'paid'): ?>
-                                                        <form method="post" action="request_refund.php" class="mt-1">
-                                                            <?php echo csrfTokenField(); ?><input type="hidden" name="booking_id" value="<?php echo (int)$booking['marketplace_booking_id']; ?>">
-                                                            <input type="hidden" name="reason" value="Attendee requested a refund">
-                                                            <button class="btn btn-sm btn-outline-danger" data-confirm-click="Submit this booking for administrator refund review?">Request refund</button>
-                                                        </form>
-                                                    <?php endif; ?>
-                                                </td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                            
-                            <!-- Pagination -->
-                            <?php if ($totalPages > 1): ?>
-                                <nav aria-label="Page navigation" class="mt-4">
-                                    <ul class="pagination justify-content-center mb-0">
-                                        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                                            <li class="page-item <?php echo $i === $page ? 'active' : ''; ?>">
-                                                <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $i])); ?>">
-                                                    <?php echo $i; ?>
-                                                </a>
-                                            </li>
-                                        <?php endfor; ?>
-                                    </ul>
-                                </nav>
-                            <?php endif; ?>
+                    <?php if (empty($bookings)): ?>
+                        <div class="empty-state">
+                            <span class="empty-state-mark"><i class="fas fa-ticket-alt"></i></span>
+                            <h3>No bookings yet</h3>
+                            <p class="text-muted">Browse events and book your first ticket.</p>
+                            <a href="browse_events.php" class="btn btn-primary">Browse events</a>
+                        </div>
+                    <?php else: ?>
+                        <div class="ticket-wallet-list">
+                            <?php $usedBookingImages = []; foreach ($bookings as $booking):
+                                $bookingImage = getUniqueEventImageUrl($booking['event_id'], $booking['cover_image_path'] ?? null, $usedBookingImages, $booking['event_category'] ?? null);
+                            ?>
+                                <article class="ticket-card">
+                                    <a class="ticket-card__art" href="../event_details.php?event_id=<?php echo (int)$booking['event_id']; ?>" aria-label="View <?php echo htmlspecialchars($booking['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
+                                        <?php if ($bookingImage !== ''): ?>
+                                            <img src="<?php echo htmlspecialchars($bookingImage, ENT_QUOTES, 'UTF-8'); ?>" alt="" width="240" height="160" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                        <?php else: ?>
+                                            <span class="ticket-card__fallback" aria-hidden="true"><i class="fas fa-ticket-alt"></i></span>
+                                        <?php endif; ?>
+                                    </a>
+                                    <div class="ticket-card__content">
+                                        <div class="ticket-card__topline">
+                                            <time datetime="<?php echo htmlspecialchars(date('c', strtotime($booking['event_date'])), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(date('D, M j · g:i A', strtotime($booking['event_date'])), ENT_QUOTES, 'UTF-8'); ?></time>
+                                            <span class="ticket-card__status ticket-card__status--<?php echo htmlspecialchars($booking['ticket_status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $booking['ticket_status'])), ENT_QUOTES, 'UTF-8'); ?></span>
+                                        </div>
+                                        <h2><a href="../event_details.php?event_id=<?php echo (int)$booking['event_id']; ?>"><?php echo htmlspecialchars($booking['event_name'], ENT_QUOTES, 'UTF-8'); ?></a></h2>
+                                        <p class="ticket-card__venue"><?php echo htmlspecialchars($booking['venue_name'] . ' · ' . $booking['city'], ENT_QUOTES, 'UTF-8'); ?></p>
+                                        <?php if ($booking['event_status'] === 'cancelled'): ?><span class="badge bg-danger">Event cancelled</span><?php endif; ?>
+                                        <div class="ticket-card__reference"><span>Booking reference</span><code><?php echo htmlspecialchars($booking['ticket_number'], ENT_QUOTES, 'UTF-8'); ?></code></div>
+                                        <div class="ticket-card__bottom">
+                                            <div class="ticket-card__payment">
+                                                <span class="badge bg-<?php echo getStatusBadgeClass($booking['payment_status'] ?? 'pending'); ?>"><?php echo htmlspecialchars(ucwords(str_replace('_', ' ', $booking['payment_status'] ?? 'pending')), ENT_QUOTES, 'UTF-8'); ?></span>
+                                                <strong><?php echo formatCurrency($booking['payment_amount'] ?? $booking['ticket_price']); ?></strong>
+                                                <small>Booked <?php echo htmlspecialchars(formatDate($booking['booking_date']), ENT_QUOTES, 'UTF-8'); ?></small>
+                                            </div>
+                                            <div class="ticket-card__actions">
+                                                <a href="ticket.php?ticket_id=<?php echo (int)$booking['ticket_id']; ?>" class="btn btn-sm btn-outline-primary"><i class="fas fa-qrcode"></i> View ticket</a>
+                                                <?php if (empty($booking['marketplace_booking_id']) && $booking['payment_method'] !== 'online' && $booking['event_status'] !== 'cancelled' && $booking['ticket_status'] !== 'cancelled' && strtotime($booking['event_date']) > time()): ?>
+                                                    <form method="POST" data-confirm="Cancel this booking? If you already paid in cash, contact the organizer about the refund.">
+                                                        <?php echo csrfTokenField(); ?>
+                                                        <input type="hidden" name="action" value="cancel">
+                                                        <input type="hidden" name="ticket_id" value="<?php echo (int)$booking['ticket_id']; ?>">
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-times"></i> Cancel</button>
+                                                    </form>
+                                                <?php endif; ?>
+                                                <?php if (!empty($booking['marketplace_booking_id']) && $booking['marketplace_booking_status'] === 'paid'): ?>
+                                                    <form method="post" action="request_refund.php">
+                                                        <?php echo csrfTokenField(); ?><input type="hidden" name="booking_id" value="<?php echo (int)$booking['marketplace_booking_id']; ?>">
+                                                        <input type="hidden" name="reason" value="Attendee requested a refund">
+                                                        <button class="btn btn-sm btn-outline-danger" data-confirm-click="Submit this booking for administrator refund review?">Request refund</button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </article>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php if ($totalPages > 1): ?>
+                            <nav aria-label="Page navigation" class="mt-4">
+                                <ul class="pagination justify-content-center mb-0">
+                                    <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                                        <li class="page-item <?php echo $i === $page ? 'active' : ''; ?>">
+                                            <a class="page-link" href="?<?php echo http_build_query(array_merge($_GET, ['page' => $i])); ?>"><?php echo $i; ?></a>
+                                        </li>
+                                    <?php endfor; ?>
+                                </ul>
+                            </nav>
                         <?php endif; ?>
-                    </div>
-                </div>
+                    <?php endif; ?>
+                </section>
             </main>
         </div>
     </div>

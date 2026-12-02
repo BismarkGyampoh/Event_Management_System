@@ -242,7 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 <?php endif; ?>
                 
-                <div class="row">
+                <div class="row host-event-layout">
                     <div class="col-lg-8">
                         <div class="card border-0 shadow-sm">
                             <div class="card-header bg-white">
@@ -384,31 +384,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </div>
                     </div>
                     
-                    <div class="col-lg-4">
-                        <div class="card border-0 shadow-sm">
-                            <div class="card-header bg-white">
-                                <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Tips</h5>
-                            </div>
-                            <div class="card-body">
-                                <ul class="mb-0">
-                                    <li class="mb-2">Choose a descriptive event name that attracts attention.</li>
-                                    <li class="mb-2">Provide a detailed description to help attendees understand your event.</li>
-                                    <li class="mb-2">Set an appropriate ticket price based on your target audience.</li>
-                                    <li class="mb-2">Consider the venue capacity when setting max tickets.</li>
-                                    <li class="mb-2">Start with "Draft" status to preview before publishing.</li>
-                                </ul>
+                    <aside class="col-lg-4" aria-label="Live event preview">
+                        <div class="host-event-preview" data-host-event-preview>
+                            <p class="section-eyebrow">Live preview</p>
+                            <h2>How your event will look</h2>
+                            <article class="host-event-preview__card">
+                                <div class="host-event-preview__art">
+                                    <span class="host-event-preview__fallback" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    </span>
+                                    <img id="host-preview-image" alt="Selected event cover preview" hidden>
+                                    <span class="host-event-preview__category"><?php echo htmlspecialchars($_POST['event_category'] ?? 'Your category', ENT_QUOTES, 'UTF-8'); ?></span>
+                                </div>
+                                <div class="host-event-preview__body">
+                                    <p class="host-event-preview__date" id="host-preview-date">Date and time</p>
+                                    <h3 id="host-preview-title">Your event name</h3>
+                                    <p class="host-event-preview__city">
+                                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.7"/></svg>
+                                        <span id="host-preview-city">City or town</span>
+                                    </p>
+                                    <div class="host-event-preview__footer"><span id="host-preview-price">Set your ticket price</span><span>Hosted by you</span></div>
+                                </div>
+                            </article>
+                            <p class="host-event-preview__hint">Your event card updates as you fill in the details.</p>
+                            <div class="host-event-preview__tips">
+                                <strong>Make it easy to say yes</strong>
+                                <span>Use a clear title, vivid cover, and a complete location.</span>
                             </div>
                         </div>
-                        
-                        <div class="card border-0 shadow-sm mt-3">
-                            <div class="card-header bg-white">
-                                <h5 class="mb-0"><i class="fas fa-building me-2"></i>Venue details</h5>
-                            </div>
-                            <div class="card-body">
-                                <p class="text-muted mb-0">Enter the exact venue name, address, city or town, and maximum attendance. Event capacity cannot exceed the venue capacity.</p>
-                            </div>
-                        </div>
-                    </div>
+                    </aside>
                 </div>
             </main>
         </div>
