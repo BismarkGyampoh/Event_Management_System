@@ -65,6 +65,14 @@ try {
 }
 $usedHomeImages = [];
 $events = array_merge($upcomingEvents, $trendingEvents);
+$homeFeaturedEvent = $trendingEvents[0] ?? ($upcomingEvents[0] ?? null);
+$homeFeaturedEventId = $homeFeaturedEvent ? (int)$homeFeaturedEvent['event_id'] : null;
+$homeEventCards = [];
+foreach ($events as $homeEvent) {
+    if ((int)$homeEvent['event_id'] !== $homeFeaturedEventId) {
+        $homeEventCards[] = $homeEvent;
+    }
+}
 $homeCategoryCounts = [];
 foreach ($events as $homeCategoryEvent) {
     $homeCategoryName = (string)($homeCategoryEvent['event_category'] ?? 'Other');
@@ -172,11 +180,79 @@ foreach ($events as $homeCategoryEvent) {
                     <?php foreach (getEventCategories() as $homeCategory): ?>
                         <a class="category-tile" href="<?php echo getBaseUrl(); ?>browse_events.php?category=<?php echo rawurlencode($homeCategory); ?>">
                             <span class="category-tile__name"><svg class="category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6.1.9-4.4 4.3 1 6.1-5.3-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.5Z"/></svg><?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?></span>
-                            <span class="category-count"><?php echo (int)($homeCategoryCounts[$homeCategory] ?? 0); ?> featured</span>
+                            <span class="category-count"><?php echo (int)($homeCategoryCounts[$homeCategory] ?? 0); ?> events listed</span>
                         </a>
                     <?php endforeach; ?>
                 </nav>
             </section>
+
+            <?php if ($homeFeaturedEvent):
+                $featuredId = (int)$homeFeaturedEvent['event_id'];
+                $featuredTitle = (string)($homeFeaturedEvent['event_name'] ?? '');
+                $featuredCategory = (string)($homeFeaturedEvent['event_category'] ?? 'Other');
+                $featuredTimestamp = strtotime((string)$homeFeaturedEvent['event_date']);
+                $featuredDate = date('Y-m-d', $featuredTimestamp);
+                $featuredDaysAway = (int)floor(($featuredTimestamp - strtotime('today')) / 86400);
+                $featuredAvailable = max(0, (int)($homeFeaturedEvent['available_tickets'] ?? 0));
+                $featuredCapacity = max(0, (int)($homeFeaturedEvent['max_capacity'] ?? 0));
+                $featuredStatus = $featuredAvailable > 0 ? 'upcoming' : 'soldout';
+                $featuredPrice = (float)($homeFeaturedEvent['ticket_price'] ?? 0);
+                $featuredVenue = (string)($homeFeaturedEvent['venue_name'] ?? '') . ' · ' . (string)($homeFeaturedEvent['city'] ?? '');
+                $featuredImage = getUniqueEventImageUrl($featuredId, $homeFeaturedEvent['cover_image_path'] ?? null, $usedHomeImages, $featuredCategory);
+                $featuredIsTrending = (int)($homeFeaturedEvent['recent_ticket_sales'] ?? 0) > 0;
+                $featuredFewTickets = $featuredAvailable > 0 && $featuredCapacity > 0 && $featuredAvailable <= min(10, (int)ceil($featuredCapacity * 0.1));
+            ?>
+                <section class="home-featured-section" aria-labelledby="featured-heading">
+                    <div class="home-section-heading">
+                        <div>
+                            <p class="section-eyebrow"><?php echo $featuredIsTrending ? 'Getting noticed this month' : 'A plan worth making'; ?></p>
+                            <h2 id="featured-heading"><?php echo $featuredIsTrending ? 'Trending now' : 'Up next'; ?></h2>
+                        </div>
+                        <?php if ($featuredIsTrending): ?><span class="home-featured-live"><span aria-hidden="true"></span> Popular right now</span><?php endif; ?>
+                    </div>
+                    <article class="home-event-card home-filterable-event home-featured-event"
+                        data-title="<?php echo htmlspecialchars($featuredTitle, ENT_QUOTES, 'UTF-8'); ?>"
+                        data-category="<?php echo htmlspecialchars($featuredCategory, ENT_QUOTES, 'UTF-8'); ?>"
+                        data-date="<?php echo htmlspecialchars($featuredDate, ENT_QUOTES, 'UTF-8'); ?>"
+                        data-status="<?php echo htmlspecialchars($featuredStatus, ENT_QUOTES, 'UTF-8'); ?>"
+                        data-venue="<?php echo htmlspecialchars($featuredVenue, ENT_QUOTES, 'UTF-8'); ?>"
+                        data-featured-event>
+                        <div class="home-event-card__media home-featured-event__media">
+                            <img src="<?php echo htmlspecialchars($featuredImage, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($featuredTitle, ENT_QUOTES, 'UTF-8'); ?>" loading="eager" decoding="async">
+                            <time datetime="<?php echo htmlspecialchars($featuredDate, ENT_QUOTES, 'UTF-8'); ?>" class="home-event-date"><?php echo htmlspecialchars(date('M d', $featuredTimestamp), ENT_QUOTES, 'UTF-8'); ?></time>
+                            <span class="home-event-category home-event-category--overlay"><?php echo htmlspecialchars($featuredCategory, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <?php if ($featuredDaysAway >= 0 && $featuredDaysAway <= 7): ?><span class="home-event-timing">This week</span><?php endif; ?>
+                        </div>
+                        <div class="home-featured-event__content">
+                            <div class="home-event-card__meta">
+                                <span class="home-event-category"><?php echo htmlspecialchars($featuredCategory, ENT_QUOTES, 'UTF-8'); ?></span>
+                                <?php if ($featuredIsTrending): ?><span class="home-trending-tag"><span aria-hidden="true">↗</span> Trending</span><?php endif; ?>
+                            </div>
+                            <h3><?php echo htmlspecialchars($featuredTitle, ENT_QUOTES, 'UTF-8'); ?></h3>
+                            <p class="home-featured-event__venue"><?php echo htmlspecialchars($featuredVenue, ENT_QUOTES, 'UTF-8'); ?></p>
+                            <p class="home-event-card__byline">Hosted by <?php echo htmlspecialchars((string)($homeFeaturedEvent['organizer_name'] ?? 'Event organizer'), ENT_QUOTES, 'UTF-8'); ?></p>
+                            <div class="home-featured-event__details">
+                                <span><?php echo htmlspecialchars(date('l, M j', $featuredTimestamp), ENT_QUOTES, 'UTF-8'); ?></span>
+                                <strong><?php echo htmlspecialchars($featuredPrice <= 0 ? 'Free' : formatCurrency($featuredPrice), ENT_QUOTES, 'UTF-8'); ?></strong>
+                            </div>
+                            <div class="home-featured-event__footer">
+                                <span class="home-featured-event__availability">
+                                    <?php if ($featuredAvailable <= 0): ?>
+                                        Sold out
+                                    <?php elseif ($featuredFewTickets): ?>
+                                        Few tickets left · <?php echo $featuredAvailable; ?> remaining
+                                    <?php else: ?>
+                                        <?php echo $featuredAvailable; ?> tickets available
+                                    <?php endif; ?>
+                                </span>
+                                <a class="button" href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . $featuredId, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <?php echo $featuredAvailable > 0 ? 'View event' : 'View details'; ?> <span aria-hidden="true">→</span>
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+            <?php endif; ?>
 
             <section id="browse-events" class="home-events-section" aria-labelledby="events-heading">
                 <?php if ($homeLoadError): ?>
@@ -190,20 +266,23 @@ foreach ($events as $homeCategoryEvent) {
                     <span id="results-count" aria-live="polite" class="home-results-count"><?php echo htmlspecialchars((string)count($events), ENT_QUOTES, 'UTF-8'); ?> EVENTS LISTED</span>
                 </div>
                 <div id="events-grid" class="home-events-grid">
-                    <?php foreach ($events as $event):
+                    <?php foreach ($homeEventCards as $event):
                         $eventId = (int)$event['event_id'];
                         $eventTitle = (string)($event['event_name'] ?? '');
                         $eventCategory = (string)($event['event_category'] ?? 'Other');
                         $eventTimestamp = strtotime($event['event_date']);
                         $eventDateValue = date('Y-m-d', $eventTimestamp);
+                        $eventDaysAway = (int)floor(($eventTimestamp - strtotime('today')) / 86400);
                         $eventAvailableSeats = max(0, (int)($event['available_tickets'] ?? 0));
                         $eventCapacity = max(0, (int)($event['max_capacity'] ?? 0));
+                        $eventFewTickets = $eventAvailableSeats > 0 && $eventCapacity > 0 && $eventAvailableSeats <= min(10, (int)ceil($eventCapacity * 0.1));
                         $eventStatus = $eventAvailableSeats > 0 ? 'upcoming' : 'soldout';
+                        $eventIsTrending = (int)($event['recent_ticket_sales'] ?? 0) > 0;
                         $eventPrice = (float)($event['ticket_price'] ?? 0);
                         $eventVenue = (string)($event['venue_name'] ?? '') . ' · ' . (string)($event['city'] ?? '');
                         $eventCardImage = getUniqueEventImageUrl($eventId, $event['cover_image_path'] ?? null, $usedHomeImages, $eventCategory);
                     ?>
-                        <article class="home-event-card"
+                        <article class="home-event-card home-filterable-event"
                             data-event-id="<?php echo htmlspecialchars((string)$eventId, ENT_QUOTES, 'UTF-8'); ?>"
                             data-title="<?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?>"
                             data-category="<?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?>"
@@ -214,9 +293,10 @@ foreach ($events as $homeCategoryEvent) {
                             data-seats-left="<?php echo htmlspecialchars((string)$eventAvailableSeats, ENT_QUOTES, 'UTF-8'); ?>"
                             data-seats-total="<?php echo htmlspecialchars((string)$eventCapacity, ENT_QUOTES, 'UTF-8'); ?>">
                             <div class="home-event-card__media">
-                                <img src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="Photography for <?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
+                                <img src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
                                 <time datetime="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>" class="home-event-date"><?php echo htmlspecialchars(date('M d', $eventTimestamp), ENT_QUOTES, 'UTF-8'); ?></time>
                                 <span class="home-event-category home-event-category--overlay"><?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?></span>
+                                <?php if ($eventDaysAway >= 0 && $eventDaysAway <= 7): ?><span class="home-event-timing">This week</span><?php endif; ?>
                                 <span role="status" class="home-event-status <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'is-available' : 'is-sold-out', ENT_QUOTES, 'UTF-8'); ?>">
                                     <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'Available' : 'Sold Out', ENT_QUOTES, 'UTF-8'); ?>
                                 </span>
@@ -224,6 +304,7 @@ foreach ($events as $homeCategoryEvent) {
                             <div class="home-event-card__body">
                                 <div class="home-event-card__meta">
                                     <span class="home-event-category"><?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <?php if ($eventIsTrending): ?><span class="home-trending-tag"><span aria-hidden="true">↗</span> Trending</span><?php endif; ?>
                                     <span class="home-event-price"><?php echo htmlspecialchars($eventPrice <= 0 ? 'Free' : formatCurrency($eventPrice), ENT_QUOTES, 'UTF-8'); ?></span>
                                 </div>
                                 <h3><?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?></h3>
@@ -231,7 +312,7 @@ foreach ($events as $homeCategoryEvent) {
                                 <p class="home-event-card__byline">Hosted by <?php echo htmlspecialchars((string)($event['organizer_name'] ?? 'Event organizer'), ENT_QUOTES, 'UTF-8'); ?></p>
                             </div>
                             <footer class="home-event-card__footer">
-                                <span><?php echo htmlspecialchars($eventAvailableSeats . ' / ' . $eventCapacity . ' seats left', ENT_QUOTES, 'UTF-8'); ?></span>
+                                <span><?php echo $eventFewTickets ? 'Few tickets left · ' : ''; ?><?php echo htmlspecialchars($eventAvailableSeats . ' / ' . $eventCapacity . ' seats left', ENT_QUOTES, 'UTF-8'); ?></span>
                                 <a class="button button--small" href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . $eventId, ENT_QUOTES, 'UTF-8'); ?>">
                                     <?php echo htmlspecialchars($eventAvailableSeats > 0 ? 'Register' : 'View details', ENT_QUOTES, 'UTF-8'); ?>
                                 </a>
@@ -271,7 +352,7 @@ foreach ($events as $homeCategoryEvent) {
             const category = document.getElementById('homeEventCategory');
             const dateRange = document.getElementById('date-select');
             const pills = [...document.querySelectorAll('.status-pill')];
-            const cards = [...document.querySelectorAll('.home-event-card')];
+            const cards = [...document.querySelectorAll('.home-filterable-event')];
             const count = document.getElementById('results-count');
             const empty = document.getElementById('empty-state');
             let activeStatus = 'all';
@@ -297,6 +378,9 @@ foreach ($events as $homeCategoryEvent) {
                     const matchesStatus = activeStatus === 'all' || card.dataset.status === activeStatus;
                     const show = matchesQuery && matchesCategory && matchesDateFrom && matchesRange && matchesStatus;
                     card.classList.toggle('hidden', !show);
+                    if (card.hasAttribute('data-featured-event')) {
+                        card.closest('.home-featured-section').classList.toggle('hidden', !show);
+                    }
                     if (show) visible += 1;
                 });
 

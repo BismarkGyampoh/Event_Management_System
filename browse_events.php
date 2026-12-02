@@ -172,16 +172,24 @@ $totalPages = ceil($totalEvents / $perPage);
                         </div>
                     </div>
                 <?php else: ?>
-                    <?php $usedBrowseImages = []; foreach ($events as $event): $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedBrowseImages, $event['event_category'] ?? null); ?>
+                    <?php $usedBrowseImages = []; foreach ($events as $event):
+                        $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedBrowseImages, $event['event_category'] ?? null);
+                        $eventTimestamp = strtotime((string)$event['event_date']);
+                        $eventDaysAway = (int)floor(($eventTimestamp - strtotime('today')) / 86400);
+                        $eventAvailable = max(0, (int)($event['available_tickets'] ?? 0));
+                        $eventCapacity = max(0, (int)($event['max_capacity'] ?? 0));
+                        $eventFewTickets = $eventAvailable > 0 && $eventCapacity > 0 && $eventAvailable <= min(10, (int)ceil($eventCapacity * 0.1));
+                    ?>
                         <div class="col-xl-4 col-md-6">
                             <a href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$event['event_id']; ?>" class="card h-100 border-0 shadow-sm event-card" aria-label="View event: <?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
                                 <div class="event-card-media">
-                                    <img class="event-card-image" src="<?php echo htmlspecialchars($eventCardImage); ?>" alt="Photography for <?php echo htmlspecialchars($event['event_category'] ?? 'an upcoming event'); ?>" width="640" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-                                    <time class="event-date-chip" datetime="<?php echo htmlspecialchars(date('Y-m-d', strtotime($event['event_date']))); ?>">
-                                        <span><?php echo htmlspecialchars(date('M', strtotime($event['event_date']))); ?></span>
-                                        <strong><?php echo htmlspecialchars(date('d', strtotime($event['event_date']))); ?></strong>
+                                    <img class="event-card-image" src="<?php echo htmlspecialchars($eventCardImage); ?>" alt="<?php echo htmlspecialchars($event['event_name'], ENT_QUOTES, 'UTF-8'); ?>" width="640" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                                    <time class="event-date-chip" datetime="<?php echo htmlspecialchars(date('Y-m-d', $eventTimestamp)); ?>">
+                                        <span><?php echo htmlspecialchars(date('M', $eventTimestamp)); ?></span>
+                                        <strong><?php echo htmlspecialchars(date('d', $eventTimestamp)); ?></strong>
                                     </time>
                                     <span class="event-category-overlay"><?php echo htmlspecialchars($event['event_category'] ?? 'Other', ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <?php if ($eventDaysAway >= 0 && $eventDaysAway <= 7): ?><span class="home-event-timing">This week</span><?php endif; ?>
                                 </div>
                                 <div class="card-header event-card-location">
                                     <span class="event-card-location__eyebrow"><?php echo htmlspecialchars($event['venue_name']); ?> · <?php echo htmlspecialchars($event['city']); ?></span>
@@ -199,8 +207,8 @@ $totalPages = ceil($totalEvents / $perPage);
                                 <div class="card-footer bg-white border-top-0">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <span class="fw-bold event-card-price"><?php echo (float)$event['ticket_price'] <= 0 ? 'Free' : 'From ' . htmlspecialchars(formatCurrency($event['ticket_price'])); ?></span>
-                                        <span class="badge <?php echo $event['available_tickets'] > 0 ? 'bg-success' : 'bg-danger'; ?>">
-                                            <?php echo $event['available_tickets'] > 0 ? $event['available_tickets'] . ' available' : 'Sold Out'; ?>
+                                        <span class="badge <?php echo $eventAvailable > 0 ? 'bg-success' : 'bg-danger'; ?>">
+                                            <?php echo $eventAvailable > 0 ? ($eventFewTickets ? 'Few left · ' : '') . $eventAvailable . ' available' : 'Sold Out'; ?>
                                         </span>
                                     </div>
                                     <?php if ($event['available_tickets'] > 0): ?>
