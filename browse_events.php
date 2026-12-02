@@ -117,6 +117,7 @@ $totalPages = ceil($totalEvents / $perPage);
             <div class="card discovery-filter-panel mb-5">
                 <div class="card-body">
                     <form method="GET" class="row g-3" role="search">
+                        <?php if ($category !== ''): ?><input type="hidden" name="category" value="<?php echo htmlspecialchars($category); ?>"><?php endif; ?>
                         <div class="col-md-4">
                             <label class="form-label" for="event-search">Search events</label>
                             <input id="event-search" type="search" class="form-control" name="search" 
@@ -129,10 +130,6 @@ $totalPages = ceil($totalEvents / $perPage);
                         <div class="col-md-3">
                             <label class="form-label" for="date-to">To</label>
                             <input id="date-to" type="date" class="form-control" name="date_to" value="<?php echo htmlspecialchars($dateTo); ?>">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="event-category">Category</label>
-                            <select id="event-category" class="form-select" name="category"><option value="">All categories</option><?php foreach ($categories as $categoryOption): ?><option value="<?php echo htmlspecialchars($categoryOption); ?>" <?php echo $category === $categoryOption ? 'selected' : ''; ?>><?php echo htmlspecialchars($categoryOption); ?></option><?php endforeach; ?></select>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label" for="event-city">City</label>
@@ -154,7 +151,7 @@ $totalPages = ceil($totalEvents / $perPage);
             </div>
             
             <div class="events-results-header mb-3">
-                <div><p class="section-eyebrow mb-1">Your shortlist</p><h2><?php echo $totalEvents ? number_format((int)$totalEvents) . ' events to explore' : 'Nothing matches yet'; ?></h2></div>
+                <div><p class="section-eyebrow mb-1">Search results</p><h2><?php echo $totalEvents ? number_format((int)$totalEvents) . ' events to explore' : 'Nothing matches yet'; ?></h2></div>
                 <?php if ($search !== '' || $category !== '' || $city !== '' || $dateFrom !== '' || $dateTo !== ''): ?><a class="clear-filters-link" href="<?php echo getBaseUrl(); ?>browse_events.php">Clear filters</a><?php endif; ?>
             </div>
 
