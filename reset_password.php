@@ -95,7 +95,7 @@ if (!$completed && $token !== '' && $error === '') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Choose a new password | EventMS</title>
-    <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
+    <link href="<?php echo getAssetUrl('css/style.css'); ?>" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
 <body class="auth-page auth-page--recovery">

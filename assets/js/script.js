@@ -1,6 +1,26 @@
 /* EventMS progressive enhancements. Every page remains usable without JavaScript. */
 document.addEventListener('DOMContentLoaded', function () {
   document.body.classList.add('js-enabled');
+  var siteHeader = document.querySelector('.site-header');
+  function updateHeaderScrollState() {
+    if (siteHeader) siteHeader.classList.toggle('is-scrolled', window.scrollY > 12);
+  }
+  updateHeaderScrollState();
+  window.addEventListener('scroll', updateHeaderScrollState, { passive: true });
+  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var revealObserver = new IntersectionObserver(function (entries, observer) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
+    document.querySelectorAll('.category-tile,.home-event-card,.home-step-card').forEach(function (item) {
+      item.classList.add('reveal-on-scroll');
+      revealObserver.observe(item);
+    });
+  }
   replaceLegacyIcons();
   initializeEventImageFallbacks();
   initializeCoverPreviews();
@@ -8,6 +28,17 @@ document.addEventListener('DOMContentLoaded', function () {
   initializeTicketCheckout();
   initializeEventDateFields();
   initializeLoadingRegions();
+  document.querySelectorAll('[data-newsletter-button]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var email = document.getElementById('footer-newsletter-email');
+      var message = document.getElementById('footer-newsletter-message');
+      if (email && !email.checkValidity()) {
+        email.reportValidity();
+        return;
+      }
+      if (message) message.textContent = 'Sign-up is not live yet. Email hello@eventms.com if you would like event updates.';
+    });
+  });
   document.querySelectorAll('.btn-close:not([aria-label])').forEach(function (button) { button.setAttribute('aria-label', 'Close'); });
   document.querySelectorAll('.modal').forEach(function (modal) { modal.setAttribute('aria-hidden', 'true'); });
   var menuButton = document.querySelector('.menu-toggle');

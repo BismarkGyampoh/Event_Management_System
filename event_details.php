@@ -173,7 +173,7 @@ $eventStartingPrice = $ticketTypes
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="<?php echo htmlspecialchars(truncateText($event['event_description'] ?? '', 155)); ?>">
     <title><?php echo htmlspecialchars($pageTitle); ?></title>
-    <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
+    <link href="<?php echo getAssetUrl('css/style.css'); ?>" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
 <body>
@@ -317,7 +317,7 @@ $eventStartingPrice = $ticketTypes
                 <a class="btn btn-outline-primary" href="<?php echo getBaseUrl(); ?>browse_events.php">Browse all events</a>
             </div>
             <div class="row g-4">
-                <?php $usedRelatedImages = []; foreach ($relatedEvents as $relatedEvent): $relatedImage = getUniqueEventImageUrl($relatedEvent['event_id'], $relatedEvent['cover_image_path'] ?? null, $usedRelatedImages, $relatedEvent['event_category'] ?? null); ?>
+                <?php $usedRelatedImages = [$eventImage]; foreach ($relatedEvents as $relatedEvent): $relatedImage = getUniqueEventImageUrl($relatedEvent['event_id'], $relatedEvent['cover_image_path'] ?? null, $usedRelatedImages, $relatedEvent['event_category'] ?? null); ?>
                     <div class="col-xl-4 col-md-6">
                         <a class="card h-100 event-card" href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$relatedEvent['event_id']; ?>" aria-label="View event: <?php echo htmlspecialchars($relatedEvent['event_name'], ENT_QUOTES, 'UTF-8'); ?>">
                             <div class="event-card-media">

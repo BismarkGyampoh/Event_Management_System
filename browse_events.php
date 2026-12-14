@@ -111,7 +111,7 @@ $browseEvents = $showFeaturedEvents ? array_slice($events, 3) : $events;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Browse upcoming events by date, place and category on EventMS.">
     <title><?php echo htmlspecialchars($pageTitle); ?></title>
-    <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
+    <link href="<?php echo getAssetUrl('css/style.css'); ?>" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
 <body>
@@ -209,7 +209,7 @@ $browseEvents = $showFeaturedEvents ? array_slice($events, 3) : $events;
                                 <a class="featured-event-card" href="<?php echo getBaseUrl(); ?>event_details.php?event_id=<?php echo (int)$featuredEvent['event_id']; ?>">
                                     <div class="featured-event-card__art">
                                         <?php if ($featuredImage !== ''): ?>
-                                            <img src="<?php echo htmlspecialchars($featuredImage, ENT_QUOTES, 'UTF-8'); ?>" alt="" width="480" height="270" loading="lazy" decoding="async">
+<img src="<?php echo htmlspecialchars($featuredImage, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars((string)($featuredEvent['event_name'] ?? 'Featured event'), ENT_QUOTES, 'UTF-8'); ?>" width="480" height="270" loading="lazy" decoding="async">
                                         <?php else: ?>
                                             <span class="featured-event-card__fallback" aria-hidden="true"></span>
                                         <?php endif; ?>
@@ -253,7 +253,7 @@ $browseEvents = $showFeaturedEvents ? array_slice($events, 3) : $events;
                         </div>
                     </div>
                 <?php else: ?>
-                    <?php $usedBrowseImages = []; foreach ($browseEvents as $event):
+                    <?php $usedBrowseImages = $usedFeaturedImages ?? []; foreach ($browseEvents as $event):
                         $eventCardImage = getUniqueEventImageUrl($event['event_id'], $event['cover_image_path'] ?? null, $usedBrowseImages, $event['event_category'] ?? null);
                         $eventTimestamp = strtotime((string)$event['event_date']);
                         $eventDaysAway = (int)floor(($eventTimestamp - strtotime('today')) / 86400);

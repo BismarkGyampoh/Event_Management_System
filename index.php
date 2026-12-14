@@ -7,7 +7,7 @@
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
 
-$pageTitle = 'Home - Event Management System';
+$pageTitle = 'EventMS | Events around Tarkwa & Takoradi';
 header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
 
 // Get upcoming events
@@ -78,6 +78,31 @@ foreach ($events as $homeCategoryEvent) {
     $homeCategoryName = (string)($homeCategoryEvent['event_category'] ?? 'Other');
     $homeCategoryCounts[$homeCategoryName] = ($homeCategoryCounts[$homeCategoryName] ?? 0) + 1;
 }
+$categoryPhotos = [
+    'Arts & Culture' => 'photo-1579783902614-a3fb3927b6a5',
+    'Community' => 'photo-1511632765486-a01980e01a18',
+    'Food & Drink' => 'photo-1555939594-58d7cb561ad1',
+    'Health & Wellness' => 'photo-1545389336-cf090694435e',
+    'Learning' => 'photo-1524178232363-1fb2b075b655',
+    'Music' => 'photo-1516280440614-37939bbacd81',
+    'Nightlife' => 'photo-1514525253161-7a46d19cd819',
+    'Sports' => 'photo-1461896836934-ffe607ba8211',
+    'Technology' => 'photo-1519389950473-47ba0277781c',
+    'Other' => 'photo-1511795409834-ef04bbd61622',
+];
+foreach ($categoryPhotos as $categoryPhotoId) {
+    $usedHomeImages[] = 'https://images.unsplash.com/' . $categoryPhotoId . '?auto=format&fit=crop&w=1200&q=80';
+}
+$homeEditorialPhotoIds = [
+    'photo-1506157786151-b8491531f063', 'photo-1492684223066-81342ee5ff30', 'photo-1470229722913-7c0e2dbbafd3',
+    'photo-1531123897727-8f129e1688ce', 'photo-1500648767791-00dcc994a43e', 'photo-1534528741775-53994a69daeb',
+    'photo-1507504031003-b417219a0fde', 'photo-1517486808906-6ca8b3f04846',
+    'photo-1501386761578-eac5c94b800a', 'photo-1414235077428-338989a2e8c0', 'photo-1529156069898-49953e39b3ac',
+    'photo-1577083552431-6e5fd01aa342', 'photo-1506126613408-eca07ce68773', 'photo-1531482615713-2afd69097998',
+];
+foreach ($homeEditorialPhotoIds as $editorialPhotoId) {
+    $usedHomeImages[] = 'https://images.unsplash.com/' . $editorialPhotoId . '?auto=format&fit=crop&w=1200&q=80';
+}
 
 ?>
 <!DOCTYPE html>
@@ -86,9 +111,9 @@ foreach ($events as $homeCategoryEvent) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="description" content="Find live music, local gatherings and good things to do around Ghana with EventMS.">
+    <meta name="description" content="Find campus events, church gatherings, live music, food pop-ups and more around Tarkwa and Takoradi with EventMS.">
     <title><?php echo htmlspecialchars($pageTitle); ?></title>
-    <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
+    <link href="<?php echo getAssetUrl('css/style.css'); ?>" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="<?php echo getAssetUrl('favicon.svg'); ?>">
 </head>
 <body>
@@ -98,20 +123,15 @@ foreach ($events as $homeCategoryEvent) {
         <div class="wrap home-page__inner">
             <section class="home-hero" aria-labelledby="directory-heading">
                 <div class="home-hero__copy">
-                    <p class="home-eyebrow"><span aria-hidden="true"></span> Your next good thing starts here</p>
-                    <h1 id="directory-heading">Event Directory</h1>
-                    <p class="home-hero__intro">Verified live music, technical meetups, workshops, and civic gatherings across Ghana.</p>
-                    <a class="button" href="<?php echo getBaseUrl(); ?>browse_events.php">Explore all events <span aria-hidden="true">↗</span></a>
+                    <p class="home-eyebrow"><span aria-hidden="true"></span> Good plans start close to home</p>
+                    <h1 id="directory-heading">Find your people. Make <em>a plan<svg class="hero-squiggle" viewBox="0 0 180 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9C34 2 57 13 87 7s55-6 90 0"/></svg></em></h1>
+                    <p class="home-hero__intro">From UMaT campus talks to live music by the coast, find something worth getting out for in Tarkwa and Takoradi.</p>
+                    <a class="button" href="<?php echo getBaseUrl(); ?>browse_events.php">Explore all events <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
                 </div>
-                <div class="home-hero__art" aria-hidden="true">
-                    <div class="home-hero__sun"></div>
-                    <div class="home-hero__ticket">
-                        <span class="home-hero__ticket-label">MAKE A PLAN</span>
-                        <span class="home-hero__ticket-title">Good things<br>happen together.</span>
-                        <span class="home-hero__ticket-mark">e</span>
-                    </div>
-                    <span class="home-hero__orbit home-hero__orbit--one"></span>
-                    <span class="home-hero__orbit home-hero__orbit--two"></span>
+                <div class="home-hero__art">
+                    <figure class="hero-photo hero-photo--main"><img src="https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Concert crowd gathered under warm lights at an outdoor music event" width="1200" height="900" fetchpriority="high" decoding="async"><figcaption class="hero-photo-caption">Saturday night, sorted.</figcaption></figure>
+                    <figure class="hero-photo hero-photo--side"><img src="https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Friends meeting at a lively evening event" width="800" height="900" fetchpriority="high" decoding="async"></figure>
+                    <figure class="hero-photo hero-photo--lower"><img src="https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Musician performing on a small stage for a local crowd" width="800" height="650" fetchpriority="high" decoding="async"></figure>
                 </div>
             </section>
 
@@ -126,12 +146,12 @@ foreach ($events as $homeCategoryEvent) {
                 <div class="home-search-panel">
                     <form id="filter-form" class="home-filter-form" action="<?php echo getBaseUrl(); ?>browse_events.php" method="GET" role="search">
                         <div class="home-filter-field home-filter-field--search">
-                            <label for="homeEventSearch">Search events</label>
-                            <input id="homeEventSearch" type="search" name="search" placeholder="Title, venue, or city">
+                            <label for="homeEventSearch">What sounds good?</label>
+                            <input id="homeEventSearch" type="search" name="search" placeholder="Music, campus, food…">
                         </div>
                         <div class="home-filter-field">
                             <label for="homeEventCity">City</label>
-                            <input id="homeEventCity" type="search" name="city" placeholder="Any city">
+                            <input id="homeEventCity" type="search" name="city" placeholder="Tarkwa or Takoradi">
                         </div>
                         <div class="home-filter-field">
                             <label for="homeEventDate">From date</label>
@@ -146,7 +166,7 @@ foreach ($events as $homeCategoryEvent) {
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <button type="submit" class="button home-search-button">Find events <span aria-hidden="true">→</span></button>
+                        <button type="submit" class="button home-search-button">Find events <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
                         <div class="home-filter-controls">
                             <div class="home-availability" role="group" aria-label="Filter by availability status">
                                 <span class="home-availability__label">Availability</span>
@@ -177,8 +197,9 @@ foreach ($events as $homeCategoryEvent) {
                     <a class="clear-filters-link" href="<?php echo getBaseUrl(); ?>browse_events.php">See all events</a>
                 </div>
                 <nav class="category-grid" aria-label="Event categories">
-                    <?php foreach (getEventCategories() as $homeCategory): ?>
+                    <?php foreach (getEventCategories() as $homeCategory): $categoryPhotoId = $categoryPhotos[$homeCategory] ?? $categoryPhotos['Other']; ?>
                         <a class="category-tile" href="<?php echo getBaseUrl(); ?>browse_events.php?category=<?php echo rawurlencode($homeCategory); ?>">
+                            <img class="category-tile__image" src="https://images.unsplash.com/<?php echo htmlspecialchars($categoryPhotoId, ENT_QUOTES, 'UTF-8'); ?>?auto=format&amp;fit=crop&amp;w=900&amp;q=80" alt="<?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?> event gathering" width="900" height="700" loading="lazy" decoding="async">
                             <span class="category-tile__name"><svg class="category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6.1.9-4.4 4.3 1 6.1-5.3-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.5Z"/></svg><?php echo htmlspecialchars($homeCategory, ENT_QUOTES, 'UTF-8'); ?></span>
                             <span class="category-count"><?php echo (int)($homeCategoryCounts[$homeCategory] ?? 0); ?> events listed</span>
                         </a>
@@ -218,7 +239,8 @@ foreach ($events as $homeCategoryEvent) {
                         data-venue="<?php echo htmlspecialchars($featuredVenue, ENT_QUOTES, 'UTF-8'); ?>"
                         data-featured-event>
                         <div class="home-event-card__media home-featured-event__media">
-                            <img src="<?php echo htmlspecialchars($featuredImage, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($featuredTitle, ENT_QUOTES, 'UTF-8'); ?>" loading="eager" decoding="async">
+                            <img src="<?php echo htmlspecialchars($featuredImage, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars('Photography for ' . $featuredTitle, ENT_QUOTES, 'UTF-8'); ?>" width="1200" height="900" loading="lazy" decoding="async">
+                            <a class="home-save-link" href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . $featuredId . (isLoggedIn() && hasRole('attendee') ? '#event-save' : ''), ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars(isLoggedIn() && hasRole('attendee') ? 'Save ' . $featuredTitle . ' to favorites' : 'View ' . $featuredTitle . ' details', ENT_QUOTES, 'UTF-8'); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.1-8.8 10.1-8.8 10.1S3.2 13.8 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg></a>
                             <time datetime="<?php echo htmlspecialchars($featuredDate, ENT_QUOTES, 'UTF-8'); ?>" class="home-event-date"><?php echo htmlspecialchars(date('M d', $featuredTimestamp), ENT_QUOTES, 'UTF-8'); ?></time>
                             <span class="home-event-category home-event-category--overlay"><?php echo htmlspecialchars($featuredCategory, ENT_QUOTES, 'UTF-8'); ?></span>
                             <?php if ($featuredDaysAway >= 0 && $featuredDaysAway <= 7): ?><span class="home-event-timing">This week</span><?php endif; ?>
@@ -226,7 +248,7 @@ foreach ($events as $homeCategoryEvent) {
                         <div class="home-featured-event__content">
                             <div class="home-event-card__meta">
                                 <span class="home-event-category"><?php echo htmlspecialchars($featuredCategory, ENT_QUOTES, 'UTF-8'); ?></span>
-                                <?php if ($featuredIsTrending): ?><span class="home-trending-tag"><span aria-hidden="true">↗</span> Trending</span><?php endif; ?>
+                            <?php if ($featuredIsTrending): ?><span class="home-trending-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17 10 12l3 3 6-7M13 8h6v6"/></svg> Trending</span><?php endif; ?>
                             </div>
                             <h3><?php echo htmlspecialchars($featuredTitle, ENT_QUOTES, 'UTF-8'); ?></h3>
                             <p class="home-featured-event__venue"><?php echo htmlspecialchars($featuredVenue, ENT_QUOTES, 'UTF-8'); ?></p>
@@ -246,7 +268,7 @@ foreach ($events as $homeCategoryEvent) {
                                     <?php endif; ?>
                                 </span>
                                 <a class="button" href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . $featuredId, ENT_QUOTES, 'UTF-8'); ?>">
-                                    <?php echo $featuredAvailable > 0 ? 'View event' : 'View details'; ?> <span aria-hidden="true">→</span>
+                                    <?php echo $featuredAvailable > 0 ? 'View event' : 'View details'; ?> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
                                 </a>
                             </div>
                         </div>
@@ -293,7 +315,8 @@ foreach ($events as $homeCategoryEvent) {
                             data-seats-left="<?php echo htmlspecialchars((string)$eventAvailableSeats, ENT_QUOTES, 'UTF-8'); ?>"
                             data-seats-total="<?php echo htmlspecialchars((string)$eventCapacity, ENT_QUOTES, 'UTF-8'); ?>">
                             <div class="home-event-card__media">
-                                <img src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
+                                <img src="<?php echo htmlspecialchars($eventCardImage, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars('Photography for ' . $eventTitle, ENT_QUOTES, 'UTF-8'); ?>" width="900" height="600" loading="lazy" decoding="async">
+                                <a class="home-save-link" href="<?php echo htmlspecialchars(getBaseUrl() . 'event_details.php?event_id=' . $eventId . (isLoggedIn() && hasRole('attendee') ? '#event-save' : ''), ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php echo htmlspecialchars(isLoggedIn() && hasRole('attendee') ? 'Save ' . $eventTitle . ' to favorites' : 'View ' . $eventTitle . ' details', ENT_QUOTES, 'UTF-8'); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.1-8.8 10.1-8.8 10.1S3.2 13.8 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg></a>
                                 <time datetime="<?php echo htmlspecialchars($eventDateValue, ENT_QUOTES, 'UTF-8'); ?>" class="home-event-date"><?php echo htmlspecialchars(date('M d', $eventTimestamp), ENT_QUOTES, 'UTF-8'); ?></time>
                                 <span class="home-event-category home-event-category--overlay"><?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?></span>
                                 <?php if ($eventDaysAway >= 0 && $eventDaysAway <= 7): ?><span class="home-event-timing">This week</span><?php endif; ?>
@@ -304,7 +327,7 @@ foreach ($events as $homeCategoryEvent) {
                             <div class="home-event-card__body">
                                 <div class="home-event-card__meta">
                                     <span class="home-event-category"><?php echo htmlspecialchars($eventCategory, ENT_QUOTES, 'UTF-8'); ?></span>
-                                    <?php if ($eventIsTrending): ?><span class="home-trending-tag"><span aria-hidden="true">↗</span> Trending</span><?php endif; ?>
+                                    <?php if ($eventIsTrending): ?><span class="home-trending-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17 10 12l3 3 6-7M13 8h6v6"/></svg> Trending</span><?php endif; ?>
                                     <span class="home-event-price"><?php echo htmlspecialchars($eventPrice <= 0 ? 'Free' : formatCurrency($eventPrice), ENT_QUOTES, 'UTF-8'); ?></span>
                                 </div>
                                 <h3><?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?></h3>
@@ -321,26 +344,63 @@ foreach ($events as $homeCategoryEvent) {
                     <?php endforeach; ?>
                 </div>
                 <div id="empty-state" class="home-empty-state hidden">
-                    <span aria-hidden="true">✳</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4M11 8v6m-3-3h6"/></svg>
                     <h2>No matching events</h2>
                     <p>No published events match the current search or filters.</p>
                 </div>
                 <?php if (empty($events) && !$homeLoadError): ?>
-                    <p class="home-no-events">There are no upcoming published events right now.</p>
+                    <section class="home-no-events" aria-labelledby="sample-events-title">
+                        <div class="home-no-events__intro">
+                            <img src="https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&amp;fit=crop&amp;w=900&amp;q=80" alt="Friends sharing a relaxed outdoor gathering" width="900" height="600" loading="lazy" decoding="async">
+                            <div><p class="section-eyebrow">The calendar is taking a breath</p><h3 id="sample-events-title">Nothing on the books just yet.</h3><p>We’re finding the next good gatherings. Here are a few ideas to get the imagination going.</p><a class="button" href="<?php echo getBaseUrl(); ?>browse_events.php">Explore all events</a></div>
+                        </div>
+                        <p class="home-no-events__label">Sample event ideas</p>
+                        <div class="home-no-events__grid">
+                            <?php $sampleIdeas = [
+                                ['Sunset jazz near Market Circle', 'Music', 'photo-1501386761578-eac5c94b800a', 'A small stage, warm lights, and room to dance.'],
+                                ['Axim Road supper club', 'Food & Drink', 'photo-1414235077428-338989a2e8c0', 'A long table celebrating the kitchens down the road.'],
+                                ['UMaT makers market', 'Community', 'photo-1529156069898-49953e39b3ac', 'Student makers, fresh fruit, and good coffee.'],
+                                ['Sunday choir gathering in Tarkwa', 'Community', 'photo-1577083552431-6e5fd01aa342', 'Familiar songs and a few new faces at the hall.'],
+                                ['Tarkwa sunrise stretch', 'Health & Wellness', 'photo-1506126613408-eca07ce68773', 'A gentle outdoor reset before the day begins.'],
+                                ['Takoradi tech & tea', 'Technology', 'photo-1531482615713-2afd69097998', 'An informal meetup for curious minds.'],
+                            ]; foreach ($sampleIdeas as $sampleIdea): ?>
+                                <article class="home-sample-event">
+                                    <img src="https://images.unsplash.com/<?php echo htmlspecialchars($sampleIdea[2], ENT_QUOTES, 'UTF-8'); ?>?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="<?php echo htmlspecialchars($sampleIdea[3], ENT_QUOTES, 'UTF-8'); ?>" width="800" height="560" loading="lazy" decoding="async">
+                                    <div><span><?php echo htmlspecialchars($sampleIdea[1], ENT_QUOTES, 'UTF-8'); ?> · Sample idea</span><h4><?php echo htmlspecialchars($sampleIdea[0], ENT_QUOTES, 'UTF-8'); ?></h4></div>
+                                </article>
+                            <?php endforeach; ?>
+                        </div>
+                    </section>
                 <?php endif; ?>
             </section>
 
             <section id="how-it-works" class="home-steps" aria-labelledby="steps-heading">
                 <div class="home-section-heading">
-                    <div><p class="section-eyebrow">Your next plan, made simple</p><h2 id="steps-heading">Good things happen together</h2></div>
+                    <div><p class="section-eyebrow">From scroll to showtime</p><h2 id="steps-heading">Three small steps. One good day.</h2></div>
                 </div>
                 <div class="home-steps-grid">
-                    <article class="home-step-card"><span>01</span><h3>Find your event</h3><p>Search local experiences by date, category, or city.</p></article>
-                    <article class="home-step-card"><span>02</span><h3>Choose your tickets</h3><p>Review the event details and reserve your place.</p></article>
-                    <article class="home-step-card"><span>03</span><h3>Show up together</h3><p>Keep your booking details close and enjoy the day.</p></article>
+                    <article class="home-step-card"><span>01</span><h3>Pick your kind of day</h3><p>Find a campus talk, a match, or somewhere new to eat.</p></article>
+                    <article class="home-step-card"><span>02</span><h3>Save your spot</h3><p>Choose a ticket and keep the details together.</p></article>
+                    <article class="home-step-card"><span>03</span><h3>Meet us there</h3><p>Bring your people. We’ll see you in the crowd.</p></article>
+                </div>
+            </section>
+
+            <section class="home-testimonials" aria-labelledby="testimonials-heading">
+                <div class="home-section-heading">
+                    <div><p class="section-eyebrow">Word gets around</p><h2 id="testimonials-heading">A few notes from the crowd</h2></div>
+                    <p class="home-section-intro">From first-year students to the people who bring the whole room together.</p>
+                </div>
+                <div class="testimonials-grid">
+                    <article class="testimonial-card"><blockquote>“I found a weekend plan without scrolling five different WhatsApp groups. That alone is a win.”</blockquote><div class="testimonial-person"><img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&amp;fit=crop&amp;w=160&amp;q=80" alt="Portrait of Ama, a university student" width="160" height="160" loading="lazy" decoding="async"><div><strong>Ama</strong><span>UMaT student</span></div></div></article>
+                    <article class="testimonial-card"><blockquote>“We shared our church fundraiser here and people actually knew where to be and when.”</blockquote><div class="testimonial-person"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&amp;fit=crop&amp;w=160&amp;q=80" alt="Portrait of Kofi, a community organizer" width="160" height="160" loading="lazy" decoding="async"><div><strong>Kofi</strong><span>Community organizer, Tarkwa</span></div></div></article>
+                    <article class="testimonial-card"><blockquote>“A friend sent me a food pop-up in Takoradi. We went for lunch and stayed until closing.”</blockquote><div class="testimonial-person"><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;w=160&amp;q=80" alt="Portrait of Efua, a young professional" width="160" height="160" loading="lazy" decoding="async"><div><strong>Efua</strong><span>Young professional, Takoradi</span></div></div></article>
                 </div>
             </section>
         </div>
+        <section class="organizer-cta" aria-labelledby="organizer-cta-heading">
+            <img class="organizer-cta__image" src="https://images.unsplash.com/photo-1507504031003-b417219a0fde?auto=format&amp;fit=crop&amp;w=1800&amp;q=85" alt="Neighbors gathered outdoors for a community celebration" width="1800" height="900" loading="lazy" decoding="async">
+            <div class="organizer-cta__copy"><p class="section-eyebrow">For the ones who bring people together</p><h2 id="organizer-cta-heading">No more asking the group chat who’s organizing.</h2><p>Put your church gathering, campus event, or small business pop-up in one place.</p><a class="button button--light" href="<?php echo getBaseUrl(); ?>organizer/apply.php">Host an event</a></div>
+        </section>
     </main>
 
     <script nonce="<?php echo htmlspecialchars(APP_CSP_NONCE, ENT_QUOTES, 'UTF-8'); ?>">

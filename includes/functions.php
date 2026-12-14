@@ -99,7 +99,7 @@ function getAssetUrl($path) {
     return $version !== false ? $url . '?v=' . $version : $url;
 }
 
-/** Return only the organizer-uploaded cover for an event. */
+/** Return the organizer cover or a category-matched photographic fallback. */
 function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
     if (is_string($coverImagePath)
         && preg_match('/\Adata:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}\z/', $coverImagePath)) {
@@ -112,7 +112,26 @@ function getEventImageUrl($eventId, $coverImagePath = null, $category = null) {
             return getAssetUrl($coverImagePath);
         }
     }
-    return '';
+    return getCategoryEventImageUrl($category, abs((int)$eventId));
+}
+
+/** Choose from distinct photography sets so neighboring event cards do not repeat. */
+function getCategoryEventImageUrl($category, $variant = 0) {
+    static $photos = [
+        'Arts & Culture' => ['photo-1579783902614-a3fb3927b6a5', 'photo-1531058020387-3be344556be6', 'photo-1577083552431-6e5fd01aa342', 'photo-1579783900882-c0d3dad7b119'],
+        'Community' => ['photo-1511632765486-a01980e01a18', 'photo-1529156069898-49953e39b3ac', 'photo-1517457373958-b7bdd4587205', 'photo-1517486808906-6ca8b3f04846'],
+        'Food & Drink' => ['photo-1555939594-58d7cb561ad1', 'photo-1517248135467-4c7edcad34c4', 'photo-1414235077428-338989a2e8c0', 'photo-1504674900247-0877df9cc836'],
+        'Health & Wellness' => ['photo-1545389336-cf090694435e', 'photo-1506126613408-eca07ce68773', 'photo-1518611012118-696072aa579a', 'photo-1544367567-0f2fcb009e0b'],
+        'Learning' => ['photo-1524178232363-1fb2b075b655', 'photo-1523580494863-6f3031224c94', 'photo-1509062522246-3755977927d7', 'photo-1516321318423-f06f85e504b3'],
+        'Music' => ['photo-1516280440614-37939bbacd81', 'photo-1501386761578-eac5c94b800a', 'photo-1524368535928-5b5e00ddc76b', 'photo-1470229722913-7c0e2dbbafd3'],
+        'Nightlife' => ['photo-1514525253161-7a46d19cd819', 'photo-1470229722913-7c0e2dbbafd3', 'photo-1492684223066-81342ee5ff30', 'photo-1506157786151-b8491531f063'],
+        'Sports' => ['photo-1461896836934-ffe607ba8211', 'photo-1507035895480-2b3156c31fc8', 'photo-1517649763962-0c623066013b', 'photo-1531415074968-036ba1b575da'],
+        'Technology' => ['photo-1519389950473-47ba0277781c', 'photo-1517245386807-bb43f82c33c4', 'photo-1531482615713-2afd69097998', 'photo-1552664730-d307ca884978'],
+        'Other' => ['photo-1511795409834-ef04bbd61622', 'photo-1519167758481-83f550bb49b3', 'photo-1511578314322-379afb476865', 'photo-1507504031003-b417219a0fde'],
+    ];
+    $category = is_string($category) && isset($photos[$category]) ? $category : 'Other';
+    $photoId = $photos[$category][abs((int)$variant) % count($photos[$category])];
+    return 'https://images.unsplash.com/' . $photoId . '?auto=format&fit=crop&w=1200&q=80';
 }
 
 /** Pinterest photography used only in designed UI areas, never as an event cover. */
@@ -163,11 +182,20 @@ function getPinterestFallbackImageUrl($eventId) {
 /** Choose a distinct photographic fallback for each card on the current page. */
 function getUniqueEventImageUrl($eventId, $coverImagePath = null, &$usedImageUrls = [], $category = null) {
     $imageUrl = getEventImageUrl($eventId, $coverImagePath, $category);
-    if ($imageUrl !== '') {
+    if (!in_array($imageUrl, $usedImageUrls, true)) {
         $usedImageUrls[] = $imageUrl;
         return $imageUrl;
     }
-    return '';
+    for ($variant = 0; $variant < 4; $variant++) {
+        $fallbackUrl = getCategoryEventImageUrl($category, (int)$eventId + $variant + 1);
+        if (!in_array($fallbackUrl, $usedImageUrls, true)) {
+            $usedImageUrls[] = $fallbackUrl;
+            return $fallbackUrl;
+        }
+    }
+    $fallbackUrl = getCategoryEventImageUrl('Other', count($usedImageUrls));
+    $usedImageUrls[] = $fallbackUrl;
+    return $fallbackUrl;
 }
 
 function getEventCategories() {

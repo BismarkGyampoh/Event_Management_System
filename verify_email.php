@@ -43,7 +43,7 @@ if ($token === '' || !preg_match('/\A[A-Za-z0-9_-]{43,44}\z/', $token)) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Email verification - EventMS</title>
-    <link href="<?php echo getAssetUrl('css/main.css'); ?>" rel="stylesheet">
+    <link href="<?php echo getAssetUrl('css/style.css'); ?>" rel="stylesheet">
 </head>
 <body class="auth-page d-flex align-items-center py-5">
     <main class="container">
